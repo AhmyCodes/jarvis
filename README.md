@@ -10,6 +10,16 @@ I want to say “keep an eye on this” once. If the deadline passes, I want Jar
 
 That’s the experience I’m after across the projects I’m building, the trips I’m planning and the commitments I make to other people.
 
+## The last step
+
+Imagine I ask Jarvis to get my car serviced. I can drop it off after 3, I need it back the same day, and I want to approve any extra work.
+
+The shop misses the first call. When someone calls back, the only opening is at 10 in the morning. I want Jarvis to remember why that doesn’t work, ask about another day and come back to me if there’s a tradeoff I need to make.
+
+Eventually, with my permission, I want Jarvis to be able to make that call, introduce itself as an AI assistant and handle the back and forth. I should know what it shared, what the shop agreed to and what’s still up in the air.
+
+A time the shop offered is different from a time they booked. I want Jarvis to know the difference and show me the confirmation.
+
 ## Three things I want to be able to say
 
 - **Where are we?** Tell me what changed, what’s stuck and which decision needs me today. Show me where that came from.
