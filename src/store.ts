@@ -67,6 +67,16 @@ export class Store {
  create table if not exists usage(id integer primary key,at int,day text,model text,cost real,input int,output int,seconds int,state text);
  create table if not exists seen(id text primary key);`);
   }
+  // Called only on the temporary restore copy while the service is stopped.
+  keepLiveGuards(livePath: string) {
+    this.run("attach database ? as live", livePath);
+    this.db.exec(`begin;
+ delete from main.usage;
+ insert into main.usage select * from live.usage;
+ insert or ignore into main.seen select * from live.seen;
+ insert or replace into main.kv select * from live.kv where k in ('offset','settings','telegramLastReply') or k glob 'offset:*';
+ commit;`);
+  }
   run(q: string, ...p: (string | number | null)[]) {
     return this.db.prepare(q).run(...p);
   }

@@ -461,13 +461,7 @@ async function main() {
     copyFileSync(home + file, db + ".tmp");
     const restored = new Store(db + ".tmp");
     if (exists(db)) {
-      restored.run("attach database ? as live", db);
-      restored.db.exec(`begin;
- delete from main.usage;
- insert into main.usage select * from live.usage;
- insert or ignore into main.seen select * from live.seen;
- insert or replace into main.kv select * from live.kv where k in ('offset','settings');
- commit;`);
+      restored.keepLiveGuards(db);
     }
     restored.set("paused", true);
     restored.db.close();

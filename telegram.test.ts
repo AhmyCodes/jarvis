@@ -150,3 +150,70 @@ test("keyboard dictation captures one inert manual task and rejects multiline in
   assert.equal(s.tasks()[0].objective, "check the schedule");
   assert.equal(s.totals().today, 0);
 });
+
+import { mkdtempSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
+test("reconnect after a lost reply keeps the cursor and never repeats a capture", async () => {
+  const dir = mkdtempSync(tmpdir() + "/phone-reconnect-");
+  const env = { OWNER_ID: "12", TELEGRAM_TOKEN: "fixture", PAIR_OFFSET: "10" };
+  const capture = update(11, { text: "/capture synthetic review" });
+  let store = new Store(dir + "/fixture");
+  try {
+    const before = new Telegram(new Jarvis(store, async () => []), env);
+    before.call = async (method) => {
+      if (method === "getUpdates") return [capture];
+      throw new Error("network interrupted after request");
+    };
+    await before.pollOnce();
+    assert.equal(store.get<any>("telegramLastReply", {}).state, "unknown");
+    store.db.close();
+    store = new Store(dir + "/fixture");
+    const after = new Telegram(new Jarvis(store, async () => []), env);
+    const responses: string[] = [];
+    after.call = async (method, params: any) => {
+      if (method === "getUpdates") {
+        assert.equal(params.offset, 12);
+        return [
+          capture,
+          update(12, { from: { id: 42, is_bot: false }, text: "/pause" }),
+          update(13, { text: "/inbox" }),
+        ];
+      }
+      responses.push(params.text);
+      return { chat: { id: 12 }, message_id: 1 };
+    };
+    await after.pollOnce();
+    assert.equal(store.tasks().length, 1);
+    assert.equal(store.paused, false);
+    assert.equal(responses.length, 1);
+    assert.match(responses[0], /Manual inbox · 1 open/);
+    assert.equal(store.get(after.offsetKey, 0), 14);
+  } finally {
+    store.db.close();
+    rmSync(dir, { recursive: true });
+  }
+});
+
+test("restore keeps paired cursors, reply uncertainty and replay guards from the live database", () => {
+  const dir = mkdtempSync(tmpdir() + "/phone-restore-");
+  const path = dir + "/live";
+  const live = new Store(path);
+  const restored = new Store(":memory:");
+  try {
+    live.set("offset:fixture:10", 40);
+    live.set("telegramLastReply", { state: "unknown", at: 4 });
+    live.run("insert into seen values(?)", "tg39");
+    live.set("projectPreview", "new preview");
+    restored.set("offset:fixture:10", 20);
+    restored.set("projectPreview", "backup preview");
+    restored.keepLiveGuards(path);
+    assert.equal(restored.get("offset:fixture:10", 0), 40);
+    assert.equal(restored.get<any>("telegramLastReply", {}).state, "unknown");
+    assert.equal(restored.rows("select id from seen")[0].id, "tg39");
+    assert.equal(restored.get("projectPreview", ""), "backup preview");
+  } finally {
+    restored.db.close();
+    live.db.close();
+    rmSync(dir, { recursive: true });
+  }
+});

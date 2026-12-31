@@ -68,3 +68,7 @@ Drop stale messages older than 15 minutes and skip untrusted senders. Record acc
 ## ADR 16 · Keep project proposals synthetic and retries bounded
 
 The demo uses exact revision, file, test and budget labels. A local transaction ties replay protection to its dashboard preview. A phone request cannot replace an existing owner decision. The Mac separately checks both position and size before a corrective resize. If it cannot verify the expected position, stop for review.
+
+## ADR 17 · Preserve phone recovery state across restore
+
+When restoring an older backup, keep the live bot cursor for each pairing, replay claims and the most recent reply outcome alongside spending records and settings. Preserve the backup’s task data. A previously acknowledged task may be missing from an older backup, so inspect the restored inbox before resuming. Never re-run a Telegram message to reconstruct missing work.
