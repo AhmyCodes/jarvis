@@ -1,4 +1,4 @@
-# Simulated callbacks · V0.3
+# Simulated callbacks · V0.4
 
 Use **Tasks → Simulated callback** or enter these commands one at a time after creating appointment 6 and saving rules. Substitute your ID. Each line represents a scripted event. The browser creates a unique event ID on each click.
 
@@ -13,7 +13,7 @@ Use **Tasks → Simulated callback** or enter these commands one at a time after
 /callback 6 return e6 end
 ```
 
-The first attempt ends busy. The return call starts with AI disclosure and a fresh consent request. Only the owner dashboard drives this offline simulator. No background caller is running. The shared task supplies comparison rules. Offers use those rules without replacing the owner’s slot. Accepted events appear in History. Repeat an accepted event ID in the same attempt to check replay suppression.
+The first attempt ends busy. The return call starts with AI disclosure and a fresh consent request. Only the owner dashboard drives this offline simulator. No background caller is running. The shared task supplies comparison rules. A simulated offer uses those rules, including excluded weekdays, in isolation. It cannot enter the owner’s ranking or send a draft. Accepted events appear in History. Repeat an accepted event ID in the same attempt to check replay suppression.
 
 Decline, busy, voicemail, unverified identity and end close an attempt. Hold or interrupt requires resume. There is a 20-event cap per attempt. The simulator uses local text, no audio, no real identity verification, no external provider and no spend. Consent in a simulation grants no real-world permissions. The older /rehearse command remains a standalone script.
 

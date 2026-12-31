@@ -129,12 +129,7 @@ export function outcome(
     "Criteria · " + t.criteria,
     t.progress,
     current.rules ? "Rules · " + JSON.stringify(current.rules) : "",
-    current.slot
-      ? "Owner offer · " +
-        JSON.stringify(current.slot) +
-        " · " +
-        compare(current)
-      : "",
+    current.slots.length ? "Owner offers · " + compare(current) : "",
     t.due ? "Review " + new Date(t.due).toISOString() : "",
     ...events
       .slice(-10)

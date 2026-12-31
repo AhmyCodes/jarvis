@@ -2,13 +2,20 @@
 
 **What am I still responsible for that I’ve stopped thinking about?**
 
-Jarvis is a local personal assistant for following a commitment through to a result. It keeps the original request, the latest offer, what’s missing and the next decision together. [Read the vision](VISION.md) · [Build plan](docs/ROADMAP.md) · [Sprint handoff](docs/STATUS.md)
+Jarvis is a local personal assistant for following a commitment through to a result. It keeps the original request, the available offers, what’s missing and the next decision together. [Read the vision](VISION.md) · [Build plan](docs/ROADMAP.md) · [Sprint handoff](docs/STATUS.md)
 
-## V0.3 · Test the offer before accepting it
+## V0.4 · Which appointment works now?
 
-Imagine a garage offers 10 AM. You need after 3 PM, same-day pickup and a price under a limit. Jarvis flags the time conflict and still asks about missing pickup details. It rechecks the offer when you change your rules. Even a compatible offer stays open until you supply confirmation.
+A garage offers Tuesday and Wednesday at 4 PM. Tuesday fills up. Mark Tuesday unavailable and save. Wednesday moves to the top. Clear Tuesday and both options are back in contention.
 
-The callback simulator runs locally with scripted text. No live dialing, recording, booking, purchases or calendar writes. The comparisons use explicit fields. Notes like “avoid Tuesdays” still need manual review.
+| When | Open | What to do |
+|---|---|---|
+| Start the day | Briefing | Check the leading option and next step. |
+| A quote arrives | Tasks → Structured offer | Enter the time, zone, pickup and fee. Review any draft before asking manually. |
+| Plans change | Appointment rules | Save unavailable weekdays. Expand Other offers to see why an option moved. |
+| Waiting on someone | Set follow-up | Schedule one review. Use Confirm with evidence after actual confirmation. |
+
+[See how the pieces fit](docs/learning/13-ranking.md). Local comparisons use explicit fields. No live dialing, messages to vendors, bookings, purchases or calendar writes.
 
 ## Run locally
 
@@ -29,12 +36,17 @@ Open **Tasks → + Appointment**. Enter the objective and criteria. Expand **App
 ```text
 /appointment Garage | Same-day pickup, approve extra work
 /rules 6 15:00 America/Los_Angeles same 100
-/slot 6 2030-06-03T10:00 America/Los_Angeles ? 80
+/slot 6 2030-06-04T16:00 America/Los_Angeles ? 80
+/slot 6 2030-06-04T16:00 America/Los_Angeles yes 80
+/slot 6 2030-06-05T16:00 America/Los_Angeles yes 90
+/rules 6 15:00 America/Los_Angeles same 100 Tue
 /context 6
-/slot 6 2030-06-03T16:00 America/Los_Angeles yes 80
+/rules 6 15:00 America/Los_Angeles same 100 none
 ```
 
-Expect **Conflict** with a pickup question, then **Compatible**. Rules use strict local “after”, same or any pickup and an inclusive maximum in USD or any. Offers use a date and time, IANA zone, yes/no/? pickup and a fee or ?. A conflicting slot takes precedence over unanswered questions. Neither result books the appointment.
+Expect a pickup draft, then a correction for Tuesday. Wednesday leads when Tuesday is excluded. Restoring Tuesday makes it the earliest compatible time. History keeps the original quotes. Check actual availability before accepting.
+
+Rules use strict local “after”, same or any pickup, an inclusive USD cap or any, and optional unavailable days such as Tue,Fri. Omit the days to preserve them or use none to clear. Offers use local date and time, IANA zone, yes/no/? pickup and a fee or ?. A new instant adds an option. The same instant updates it. A free-text /offer replaces all active options and keeps history.
 
 Use **Simulated callback** to start an attempt, grant or decline simulated consent, and try another slot. [Callback walkthrough](docs/PHONE.md). Use `/wait 6 24h check for a reply` for a single reminder or `/cancel 6` to close practice without claiming success.
 

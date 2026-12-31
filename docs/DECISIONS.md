@@ -24,3 +24,11 @@ Use Node Temporal to interpret a local offer in its own zone and convert it to t
 ## ADR 7 · Public source, private state
 
 The owner authorized public source publication on 2026-12-30. This supersedes the vision-only policy. Review tracked paths explicitly. Local runtime, credentials, contact details and personal data stay outside Git. No implicit authorization for other external actions.
+
+## ADR 8 · Recompute the recommendation from saved offers
+
+Keep a list of active owner offers in the existing SQLite plan and keep the original commands in outcome history. Read the old single slot as a list of one. Write the new format on the next accepted change. Back up before upgrade because V0.3 cannot read the new list.
+
+Use the instant as the identity within an appointment. A new quote at the same instant replaces its active facts even across time zones. This makes a correction easy but cannot distinguish two vendors at that instant. Use separate appointments for those. Free-text replacement still retires the whole list.
+
+Compute the weekday and strict time cutoff after converting to the owner's rule zone. Sort by compatibility and then earliest instant. Price is a limit only. Preserve exclusions when old commands omit them. Require explicit edits to remove them. Ask about required pickup before a missing capped fee. The first option supplies at most one unsent question. A conflict remains visible even when it also has a question. Owner evidence is still required for completion.

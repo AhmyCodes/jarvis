@@ -567,3 +567,93 @@ test("new text replaces stale slot, retains rules and leaves recurring tasks alo
   assert.match(await j.ask("/rules 2 11:00 UTC same 0"), /No matching/);
   assert.deepEqual(j.s.tasks()[0], before);
 });
+
+test("excluding Tuesday promotes Wednesday and restoring it reconsiders both", async () => {
+  const j = make();
+  await garage(j);
+  for (const day of ["05", "04"])
+    await j.ask("/slot 1 2030-06-" + day + "T16:00 America/Los_Angeles yes 80");
+  const rules = "/rules 1 15:00 America/Los_Angeles same 100 ";
+  assert.match(
+    await j.ask(rules + "Tue"),
+    /Best fit.*06-05.*\n.*Conflict.*Tue.*06-04/,
+  );
+  assert.equal(
+    j.s.rows(
+      "select * from outcome_events where kind='slot' and detail like '2030-06-04%'",
+    ).length,
+    1,
+  );
+  assert.match(
+    await j.ask(rules + "none"),
+    /Best fit.*06-04.*\n.*Compatible.*06-05/,
+  );
+  assert.equal(j.s.tasks()[0].status, "blocked");
+});
+
+test("one unsent question follows the best unresolved slot, corrections replace the same instant", async () => {
+  const j = make();
+  await garage(j);
+  const at = "/slot 1 2030-06-04T16:00 America/Los_Angeles ";
+  await j.ask("/slot 1 2030-06-03T10:00 America/Los_Angeles ? ?");
+  const first = await j.ask(at + "? ?");
+  assert.equal(first.match(/\?/g)?.length, 1);
+  assert.match(first, /Draft.*06-04.*same-day pickup/);
+  assert.match(await j.ask(at + "yes ?"), /Draft.*total fee/);
+  const resolved = await j.ask("/slot 1 2030-06-04T23:00 UTC yes 90");
+  assert.match(resolved, /Best fit.*Compatible/);
+  assert.doesNotMatch(resolved, /Draft|Unknown/);
+  assert.match(j.brief(), /Best fit.*06-04/);
+  assert.equal(j.s.totals().month, 0);
+});
+
+test("legacy offer and weekday survive restart across a DST weekend in owner time", async () => {
+  const dir = mkdtempSync(tmpdir() + "/offers-");
+  try {
+    let s = new Store(dir + "/db"),
+      j = new Jarvis(s, async () => []);
+    await garage(j);
+    s.set("plan:1", {
+      rules: {
+        after: "15:00",
+        zone: "America/Los_Angeles",
+        pickup: "same",
+        limit: 100,
+      },
+      slot: { at: "2030-03-11T00:30", zone: "UTC", pickup: "yes", fee: 80 },
+    });
+    const rules = "/rules 1 15:00 America/Los_Angeles same 100";
+    assert.match(await j.ask(rules + " Sun"), /Conflict.*Sun.*03-10 17:30/);
+    await j.ask("/slot 1 2030-03-12T00:30 UTC yes 80");
+    s.db.close();
+    s = new Store(dir + "/db");
+    j = new Jarvis(s, async () => []);
+    assert.match(await j.ask(rules + " Foo"), /Invalid/);
+    assert.match(await j.ask(rules), /Best fit.*03-11.*\n.*Conflict.*Sun/);
+    assert.match(await j.ask("/context 1"), /Best fit.*03-11/);
+    s.db.close();
+  } finally {
+    rmSync(dir, { recursive: true });
+  }
+});
+
+test("unknown rules never imply a fit and simulated alternatives stay out of the ranking", async () => {
+  const j = make();
+  await j.ask("/appointment Garage | owner approval");
+  assert.match(
+    await j.ask("/slot 1 2030-06-04T16:00 UTC ? ?"),
+    /Unknown.*\nSet your rules/,
+  );
+  const rules = "/rules 1 12:00 UTC any any ";
+  assert.match(await j.ask(rules + "Tue,Wed"), /Conflict.*Tue/);
+  await j.ask("/callback 1 demo first start");
+  await j.ask("/callback 1 demo second consent");
+  assert.match(
+    await j.ask("/callback 1 demo third offer 2030-06-03T16:00 UTC yes 20"),
+    /Simulation.*Compatible/,
+  );
+  assert.doesNotMatch(j.brief(), /Best fit|06-03/);
+  assert.match(await j.ask(rules + "none"), /Best fit.*06-04/);
+  assert.doesNotMatch(j.brief(), /Draft/);
+  assert.equal(j.s.tasks()[0].status, "blocked");
+});

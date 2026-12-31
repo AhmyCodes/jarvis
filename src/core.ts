@@ -169,7 +169,9 @@ export class Jarvis {
             (t.context === "outcome"
               ? " · " +
                 t.progress +
-                (plan(s, t.id).slot ? " · " + compare(plan(s, t.id)) : "") +
+                (t.objective.startsWith("Appointment · ")
+                  ? " · " + compare(plan(s, t.id), true)
+                  : "") +
                 (t.due ? " · Review " + new Date(t.due).toISOString() : "")
               : ""),
         )

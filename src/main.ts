@@ -1,4 +1,4 @@
-import { plan, compare } from "./appointments.ts";
+import { plan, reviewOffers } from "./appointments.ts";
 import {
   readFileSync as read,
   writeFileSync as write,
@@ -210,7 +210,7 @@ function serve() {
           tasks: s.tasks().map((t) => {
             if (t.context !== "outcome") return t;
             const data = plan(s, t.id);
-            return { ...t, plan: data, comparison: compare(data) };
+            return { ...t, plan: data, comparison: reviewOffers(data) };
           }),
           events: s.rows("select * from outcome_events order by id desc"),
           memory: s.memory("", true),

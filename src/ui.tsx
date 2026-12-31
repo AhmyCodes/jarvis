@@ -41,8 +41,8 @@ function AppointmentEditor({
   zone: string;
   send: (q: string) => void;
 }) {
-  const r = task.plan?.rules,
-    o = task.plan?.slot;
+  const r = task.plan?.rules;
+  const { lines: offers, next } = task.comparison;
   const [attempt, setAttempt] = useState("demo");
   const [step, setStep] = useState("start");
   const form = (kind: "rules" | "slot" | "callback") => {
@@ -51,7 +51,13 @@ function AppointmentEditor({
     return (
       <form
         className="appointment"
-        key={kind}
+        key={
+          rules
+            ? (JSON.stringify(r) ?? kind)
+            : kind === "slot"
+              ? JSON.stringify([r?.zone, task.plan.slots])
+              : kind
+        }
         onSubmit={(e) => {
           e.preventDefault();
           const f = new FormData(e.currentTarget);
@@ -67,7 +73,9 @@ function AppointmentEditor({
               ]
                 .join(" ")
                 .trim()
-            : fields;
+            : rules
+              ? fields + " " + (f.getAll("off").join(",") || "none")
+              : fields;
           send("/" + kind + " " + task.id + " " + payload);
         }}
       >
@@ -116,7 +124,7 @@ function AppointmentEditor({
                 name="time"
                 type={rules ? "time" : "datetime-local"}
                 required
-                defaultValue={rules ? r?.after : o?.at}
+                defaultValue={rules ? r?.after : undefined}
               />
             </label>
             <label>
@@ -125,15 +133,12 @@ function AppointmentEditor({
                 name="zone"
                 required
                 pattern="[^ ]+"
-                defaultValue={(rules ? r?.zone : o?.zone) ?? zone}
+                defaultValue={r?.zone ?? zone}
               />
             </label>
             <label>
               Same-day pickup
-              <select
-                name="pickup"
-                defaultValue={rules ? r?.pickup : o?.pickup}
-              >
+              <select name="pickup" defaultValue={rules ? r?.pickup : "?"}>
                 {(rules
                   ? [
                       ["same", "Required"],
@@ -156,10 +161,32 @@ function AppointmentEditor({
               <input
                 name="fee"
                 required
-                defaultValue={rules ? (r?.limit ?? "any") : (o?.fee ?? "?")}
+                defaultValue={rules ? (r?.limit ?? "any") : "?"}
               />
             </label>
           </>
+        )}
+        {rules && (
+          <fieldset>
+            <legend>Unavailable days in your time zone</legend>
+            {["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"].map((day) => (
+              <label key={day}>
+                <input
+                  type="checkbox"
+                  name="off"
+                  value={day}
+                  defaultChecked={r?.excluded?.includes(day)}
+                />
+                {day}
+              </label>
+            ))}
+          </fieldset>
+        )}
+        {kind === "slot" && (
+          <small>
+            Each new time adds an option. Saving the same time updates its
+            details.
+          </small>
         )}
         <button>
           {rules ? "Save rules" : sim ? "Simulate event" : "Compare offer"}
@@ -169,10 +196,21 @@ function AppointmentEditor({
   };
   return (
     <div className="appointment-box">
-      <p>
-        {task.comparison ||
-          "Add rules and an offer to compare. Notes need manual review."}
-      </p>
+      <div aria-live="polite">
+        {offers.length > 0 && <strong>{offers[0]}</strong>}
+        <p>
+          {next ||
+            "Add rules and an offer to compare. Notes need manual review."}
+        </p>
+        {offers.length > 1 && (
+          <details>
+            <summary>Other offers ({offers.length - 1})</summary>
+            {offers.slice(1).map((line: string, i: number) => (
+              <p key={i}>{line}</p>
+            ))}
+          </details>
+        )}
+      </div>
       <details>
         <summary>Appointment rules</summary>
         {form("rules")}
@@ -306,7 +344,9 @@ function App() {
                       {Object.entries({
                         note: "Add context",
                         wait: "Set follow-up",
-                        offer: "Record offer",
+                        offer: t.plan?.slots?.length
+                          ? "Replace options with text"
+                          : "Record offer",
                         rehearse: "Rehearse call",
                         confirm: "Confirm with evidence",
                       }).map(([op, label]) => (
@@ -320,7 +360,9 @@ function App() {
                                   ? "Simulation only. Choose busy, offer or confirmed"
                                   : op === "confirm"
                                     ? "Enter actual evidence, such as date, time and confirmation reference"
-                                    : label,
+                                    : op === "offer" && t.plan?.slots?.length
+                                      ? "This removes all active options from comparison. History stays saved. Enter the replacement offer."
+                                      : label,
                             );
                             if (x?.trim())
                               act("ask", op + " " + t.id + " " + x.trim());
@@ -397,7 +439,7 @@ function App() {
             </button>
           ))}
         </nav>
-        <small>LOCAL · V0.3</small>
+        <small>LOCAL · V0.4</small>
       </aside>
       <main>
         <header>
