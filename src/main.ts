@@ -1,3 +1,4 @@
+import { listenLocal } from "./companion.ts";
 import { plan, reviewOffers } from "./appointments.ts";
 import {
   readFileSync as read,
@@ -212,6 +213,9 @@ function serve() {
             const data = plan(s, t.id);
             return { ...t, plan: data, comparison: reviewOffers(data) };
           }),
+          deliveries: s.rows(
+            "select task,state,attempts,created from outbox order by event desc limit 50",
+          ),
           events: s.rows("select * from outcome_events order by id desc"),
           memory: s.memory("", true),
           activity: s.rows("select * from audit order by rowid desc limit 150"),
@@ -323,6 +327,8 @@ function serve() {
       s.db.exec("commit");
     }
     write(home + "admin", admin);
+    if (!fixture && !(statSync(home).mode & 0o077))
+      listenLocal(home + "companion.sock", j);
     if (tg) {
       s.set("telegram", "Connecting");
       j.notify = (x) => tg.send(x);

@@ -1,3 +1,4 @@
+import { NotDelivered } from "./outbox.ts";
 import OpenAI, { toFile } from "openai";
 import { Jarvis, Fault, safe, type ModelProvider } from "./core.ts";
 import type { Secrets } from "./read.ts";
@@ -58,6 +59,7 @@ export class Telegram {
         body: JSON.stringify(params),
       },
     );
+    if (method === "sendMessage" && r.status === 429) throw new NotDelivered();
     if (!r.ok) throw new Fault("Telegram HTTP " + r.status);
     return ((await r.json()) as any).result;
   }

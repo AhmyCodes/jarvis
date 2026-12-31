@@ -10,7 +10,7 @@ function event(
   kind: string,
   detail: string,
 ) {
-  s.run(
+  const inserted = s.run(
     "insert into outcome_events(task,at,source,kind,detail) values(?,?,?,?,?)",
     id,
     Date.now(),
@@ -19,6 +19,7 @@ function event(
     detail,
   );
   s.log(source, "#" + id, kind);
+  return Number(inserted.lastInsertRowid);
 }
 function atomic(s: Store, fn: () => string) {
   s.db.exec("begin immediate");
@@ -42,7 +43,13 @@ export function review(s: Store, t: Task) {
       t.due,
     );
     if (!r.changes) return "";
-    event(s, t.id, "scheduler", "review due", message);
+    const eventId = event(s, t.id, "scheduler", "review due", message);
+    s.run(
+      "insert into outbox(event,task,created,state) values(?,?,?,'pending')",
+      eventId,
+      t.id,
+      Date.now(),
+    );
     return "Follow-up due · #" + t.id + " " + t.objective + "\n" + message;
   });
 }

@@ -1,0 +1,8 @@
+#!/bin/sh
+set -eu
+app=".runtime/Jarvis Companion.app"
+mkdir -p "$app/Contents/MacOS"
+swiftc -swift-version 5 mac/Actions.swift mac/main.swift -o "$app/Contents/MacOS/Jarvis"
+cp mac/Info.plist "$app/Contents/"
+codesign --force --sign - "$app"
+"$app/Contents/MacOS/Jarvis" --check

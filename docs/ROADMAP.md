@@ -9,6 +9,7 @@ The goal is fewer commitments that quietly slip. A useful assistant should tell 
 | 0.3 · Context and callbacks | An available slot may be unsuitable | Compare structured time, zone, pickup and fee. Rehearse consent and interruptions offline | Explain conflict and missing facts. Reject duplicate deliveries. Preserve owner offer |
 | 0.4 · Resolve uncertainty | A conflict still leaves the user doing the negotiation | Rank multiple offers, model unavailable weekdays and draft the single most useful follow-up. Require review before changing rules | Changing Tuesday availability re-ranks saved alternatives and preserves original evidence |
 | 0.5 · Reliable follow-up | A sleeping laptop or lost notification can hide a decision | Transactional outbox, idempotent retries, delivery history and retention | Crash between commit and send, recover without a second task |
+| 0.6 · Mac workspaces | Reduce repeated setup | Preview app groups and arrange their windows | Verify each window and recover from a partial failure with a fake desktop first |
 | Later · Controlled pilot | Learn whether real calls save effort safely | Start with mock audio and synthetic recipients. Evaluate consent, verified identity, limits and handoff before separate live authorization | No unapproved contact, unexpected spend or silent booking |
 
 ## Decide whether to keep investing

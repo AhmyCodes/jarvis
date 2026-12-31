@@ -4,7 +4,13 @@
 
 Jarvis is a local personal assistant for following a commitment through to a result. It keeps the original request, the available offers, what’s missing and the next decision together. [Read the vision](VISION.md) · [Build plan](docs/ROADMAP.md) · [Sprint handoff](docs/STATUS.md)
 
-## V0.4 · Which appointment works now?
+## V0.5 · Reach Jarvis from another Mac app
+
+[Build and use the Mac companion](docs/COMPANION.md). Press **Control–Option–J** for the panel or **Control–Option–D** for dictation. Review your words and choose **Copy text** or **Run command**. Try “Teach focus to open Calendar and Notes” followed by “Start focus”. The companion runs locally while open. Dictation needs macOS permission and on-device US English support.
+
+One-shot reminders now survive a restart between the review and delivery. Check **Tasks → Reminder delivery history** for pending, failed or uncertain sends. [How command routing and recovery work](docs/learning/14-recovery-and-actions.md).
+
+## Which appointment works now?
 
 A garage offers Tuesday and Wednesday at 4 PM. Tuesday fills up. Mark Tuesday unavailable and save. Wednesday moves to the top. Clear Tuesday and both options are back in contention.
 

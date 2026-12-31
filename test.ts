@@ -657,3 +657,142 @@ test("unknown rules never imply a fit and simulated alternatives stay out of the
   assert.doesNotMatch(j.brief(), /Draft/);
   assert.equal(j.s.tasks()[0].status, "blocked");
 });
+
+import { review } from "./src/outcomes.ts";
+test("crash after review commit recovers one notification across two ticks", async () => {
+  const dir = mkdtempSync(tmpdir() + "/outbox-");
+  try {
+    let s = new Store(dir + "/db"),
+      j = new Jarvis(s, async () => []);
+    s.set("settings", { ...defaults, quiet: 0, wake: 0 });
+    await j.ask("/outcome Garage | written quote");
+    await j.ask("/wait 1 1m check reply");
+    s.run("update tasks set due=1 where id=1");
+    review(s, s.tasks()[0]);
+    s.db.close();
+    s = new Store(dir + "/db");
+    j = new Jarvis(s, async () => []);
+    let sent = 0;
+    j.notify = async () => {
+      sent++;
+    };
+    await j.tick();
+    await j.tick();
+    assert.equal(sent, 1);
+    assert.equal(
+      s.rows("select * from outcome_events where kind='review due'").length,
+      1,
+    );
+    assert.deepEqual(
+      s.rows("select state from outbox").map((x) => x.state),
+      ["sent"],
+    );
+    s.db.close();
+  } finally {
+    rmSync(dir, { recursive: true });
+  }
+});
+
+import { NotDelivered } from "./src/outbox.ts";
+test("quiet and paused reviews defer, known failures retry, uncertain sends never replay", async () => {
+  const j = make(),
+    s = j.s,
+    h = clock(defaults.zone).hour;
+  s.set("settings", { ...defaults, quiet: h, wake: (h + 1) % 24 });
+  let calls = 0;
+  j.notify = async () => {
+    calls++;
+    if (calls === 1) throw new NotDelivered();
+    throw Error("ambiguous");
+  };
+  await j.ask("/outcome Repair | receipt");
+  await j.ask("/wait 1 1m reply");
+  s.run("update tasks set due=1");
+  await j.tick();
+  s.set("settings", { ...defaults, quiet: 0, wake: 0 });
+  j.pause(true);
+  await j.tick();
+  assert.equal(calls, 0);
+  j.pause(false);
+  await j.tick();
+  await j.tick();
+  assert.equal(calls, 1);
+  s.run("update outbox set retry=0");
+  await j.tick();
+  await j.tick();
+  assert.equal(calls, 2);
+  const state = () => s.rows("select state from outbox")[0]?.state;
+  assert.equal(state(), "unknown");
+  s.run("update outbox set state='sending'");
+  await j.tick();
+  assert.equal(state(), "unknown");
+  assert.equal(calls, 2);
+  s.run("update outbox set created=1");
+  await j.tick();
+  assert.equal(state(), undefined);
+});
+
+import { localCommand, listenLocal } from "./src/companion.ts";
+import { createConnection } from "node:net";
+test("local companion captures manual tasks and memories without executing dictated commands", async () => {
+  const j = make();
+  const dir = mkdtempSync(tmpdir() + "/jc-"),
+    path = dir + "/s";
+  const server = listenLocal(path, j);
+  try {
+    await once(server, "listening");
+    const client = createConnection(path);
+    client.write("Task check inbox every 2 minutes\n");
+    let reply = "";
+    for await (const chunk of client) reply += chunk;
+    assert.match(reply, /Saved manual/);
+    assert.equal(j.s.tasks()[0].due, null);
+    assert.match(
+      localCommand(j, "task check inbox every 2 minutes"),
+      /Already/,
+    );
+    assert.match(localCommand(j, "Remember mornings are best"), /Saved memory/);
+    assert.match(localCommand(j, "briefing"), /check inbox/);
+    for (const cmd of [
+      "run anything",
+      "/confirm 1 yes",
+      "delete files",
+      "ask a model",
+      "task x\ntask y",
+    ])
+      assert.match(localCommand(j, cmd), /Unknown|Invalid/);
+    j.pause(true);
+    assert.match(localCommand(j, "task ignored"), /paused/);
+    assert.equal(j.s.tasks().length, 1);
+    assert.equal(j.s.totals().today, 0);
+  } finally {
+    server.close();
+    rmSync(dir, { recursive: true });
+  }
+});
+
+test("a changed review suppresses stale delivery and repeated rejection stops after three attempts", async () => {
+  const j = make(),
+    s = j.s;
+  s.set("settings", { ...defaults, quiet: 0, wake: 0 });
+  await j.ask("/outcome Repair | receipt");
+  for (const detail of ["first", "replacement"]) {
+    await j.ask("/wait 1 1m " + detail);
+    s.run("update tasks set due=1");
+    await j.tick();
+  }
+  let count = 0;
+  j.notify = async () => {
+    count++;
+    throw new NotDelivered();
+  };
+  for (let i = 0; i < 4; i++) {
+    s.run("update outbox set retry=0");
+    await j.tick();
+  }
+  assert.equal(count, 3);
+  assert.deepEqual(
+    s.rows("select state from outbox order by event").map((x) => x.state),
+    ["superseded", "failed"],
+  );
+});

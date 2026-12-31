@@ -32,3 +32,11 @@ Keep a list of active owner offers in the existing SQLite plan and keep the orig
 Use the instant as the identity within an appointment. A new quote at the same instant replaces its active facts even across time zones. This makes a correction easy but cannot distinguish two vendors at that instant. Use separate appointments for those. Free-text replacement still retires the whole list.
 
 Compute the weekday and strict time cutoff after converting to the owner's rule zone. Sort by compatibility and then earliest instant. Price is a limit only. Preserve exclusions when old commands omit them. Require explicit edits to remove them. Ask about required pickup before a missing capped fee. The first option supplies at most one unsent question. A conflict remains visible even when it also has a question. Owner evidence is still required for completion.
+
+## ADR 9 · One-shot delivery follows the review transaction
+
+Key outbox rows by committed outcome event. A single scheduler claims before sending, retries known rejection at one and two minutes and treats an interrupted send as unknown. Only explicit rate-limit rejection is classified for retry in the existing Telegram adapter. A replacement review or offer supersedes pending work. Age out delivery metadata after 30 days, including undelivered items. Keep task evidence. The dashboard shows the latest 50 entries. Revisit the single-scheduler assumption before adding workers.
+
+## ADR 10 · Owner-operated Mac actions
+
+Use a separate native Swift app, explicit recording with on-device US English recognition and a reviewed command. Global shortcuts avoid tracking keyboard contents. The app can launch named apps, save named groups or request window placement. It cannot accept desktop actions from the network, the server or model output. The private socket accepts a narrow command set without a general router or model. macOS preferences hold routines separately from the Jarvis database backup. Permission prompts and operating system access remain under the owner's control.

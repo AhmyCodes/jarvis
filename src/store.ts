@@ -61,6 +61,7 @@ export class Store {
  create virtual table if not exists memory using fts5(content,category,source unindexed,created unindexed,updated unindexed,expires unindexed,confirmed unindexed);
  create table if not exists tasks(id integer primary key,objective text,status text,created int,last int,due int,schedule text,context text,progress text,blocker text,criteria text,permission text,cost real,attempt int default 0);
  create table if not exists outcome_events(id integer primary key,task integer references tasks(id),at integer,source text,kind text,detail text);
+ create table if not exists outbox(event integer primary key references outcome_events(id),task integer references tasks(id),created integer,state text,attempts integer default 0,retry integer default 0);
  create index if not exists outcome_history on outcome_events(task,id);
  create table if not exists audit(at int,origin text,action text,result text,ms int,cost real,reason text);
  create table if not exists usage(id integer primary key,at int,day text,model text,cost real,input int,output int,seconds int,state text);

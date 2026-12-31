@@ -1,3 +1,4 @@
+import { deliverReviews } from "./outbox.ts";
 import { plan, compare } from "./appointments.ts";
 import { outcome, review } from "./outcomes.ts";
 import { createHash } from "node:crypto";
@@ -194,26 +195,7 @@ export class Jarvis {
         const start = Date.now(),
           k = t.context;
         if (k === "outcome") {
-          const msg = review(s, t),
-            c = s.cfg,
-            h = clock(c.zone).hour;
-          const quiet =
-            c.quiet > c.wake
-              ? h >= c.quiet || h < c.wake
-              : h >= c.quiet && h < c.wake;
-          if (msg && this.notify && !quiet)
-            try {
-              await this.notify(msg);
-            } catch {
-              s.log(
-                "telegram",
-                "#" + t.id,
-                "failed",
-                start,
-                0,
-                "Delivery unknown",
-              );
-            }
+          review(s, t);
           continue;
         }
         let result = "",
@@ -318,6 +300,7 @@ export class Jarvis {
           }
         }
       }
+      await deliverReviews(s, this.notify, signal);
     } finally {
       this.running = false;
     }

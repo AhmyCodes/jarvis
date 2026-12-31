@@ -439,7 +439,7 @@ function App() {
             </button>
           ))}
         </nav>
-        <small>LOCAL · V0.4</small>
+        <small>LOCAL · V0.5</small>
       </aside>
       <main>
         <header>
@@ -528,6 +528,21 @@ function App() {
         {page === 1 && (
           <article>
             <h2>Follow-through</h2>
+            {!!d.deliveries?.length && (
+              <details>
+                <summary>Reminder delivery history</summary>
+                <p>
+                  Pending reminders wait for a connected channel and active
+                  hours. Check unknown deliveries manually.
+                </p>
+                {d.deliveries.map((x: Row, i: number) => (
+                  <p key={i}>
+                    #{x.task} · {date(x.created)} · {x.state} · {x.attempts}{" "}
+                    attempts
+                  </p>
+                ))}
+              </details>
+            )}
             <p>
               Track a result until you confirm it. Calls are simulations only.
             </p>
