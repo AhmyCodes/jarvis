@@ -39,6 +39,13 @@ The build compiles Swift, signs the local bundle ad hoc and runs the action fixt
 
 Use exactly two distinct supported apps. Dialogs, minimum sizes, multiple Spaces, hidden windows and full-screen apps may prevent placement. A retry after the panel closes needs a fresh preview. Start remains a launch-only shortcut.
 
+### If the split stops
+
+- **Allow Accessibility** — In System Settings → Privacy & Security → Accessibility, enable the installed Jarvis Companion only if you accept broad UI access. Authenticate locally. Return to the panel before retrying.
+- **Focus or display changed** — Click the Jarvis panel on the intended display. Keep it in front while it works.
+- **Cannot move** — Check whether the app’s View menu says Exit Full Screen. Exit full screen manually if you want to resize that window. Dismiss any dialog yourself.
+- **Did not fit** — If the window moved, try Retry layout once. On the test Mac both apps needed a second resize after moving. If it still fails, check minimum width and screen space. A checkmark means the frame was verified. Repeating Run command instead creates a new preview.
+
 ## Check dictation
 
 Press **Control–Option–D**, wait for Listening and say **Open Calculator**. The bars indicate sound level. Stop with the same shortcut, check the words and choose **Run command**. For prose, try a sentence, stop, edit and choose **Copy text**. Paste manually in a safe field. Clear an old draft before starting unrelated dictation. Dictation appends to a draft and replaces the previous run command when words arrive.
