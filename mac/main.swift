@@ -19,10 +19,36 @@ if CommandLine.arguments.contains("--check") {
     precondition(plan(bad, [:]) == .invalid)
   }
   print("Mac action fixtures passed")
-  exit(0)
+  Task { @MainActor in
+    await workspaceTests()
+    _ = NSApplication.shared
+    let fixture = Companion()
+    fixture.input.stringValue = "Left half"
+    fixture.checking = true
+    fixture.run()
+    precondition(fixture.status.stringValue.contains("Stop dictation"))
+    let id = fixture.generation
+    fixture.toggle()
+    precondition(!fixture.busy && fixture.generation != id)
+    fixture.acceptWords("stale", prefix: "", id: id)
+    precondition(fixture.input.stringValue.hasPrefix("Left"))
+    fixture.clear()
+    fixture.finishSpeech()
+    precondition(fixture.status.stringValue.contains("No signal"))
+    fixture.heard = true
+    fixture.finishSpeech()
+    precondition(fixture.status.stringValue.contains("No words"))
+    fixture.acceptWords("Open", prefix: "", id: fixture.generation)
+    fixture.acceptWords("Open Notes", prefix: "", id: fixture.generation)
+    fixture.finishSpeech()
+    precondition(fixture.input.stringValue == "Open Notes" && fixture.input.isEditable)
+    print("Synthetic dictation checks passed")
+    exit(0)
+  }
+  RunLoop.main.run()
 }
 
-final class Companion: NSObject, NSApplicationDelegate, NSWindowDelegate {
+@MainActor final class Companion: NSObject, NSApplicationDelegate, NSWindowDelegate {
   let panel = NSPanel(
     contentRect: NSRect(x: 0, y: 0, width: 550, height: 390), styleMask: [.titled, .closable],
     backing: .buffered, defer: false)
@@ -30,6 +56,13 @@ final class Companion: NSObject, NSApplicationDelegate, NSWindowDelegate {
   let output = NSTextView(frame: NSRect(x: 0, y: 0, width: 490, height: 160))
   let status = NSTextField(labelWithString: "Ready · English (US) · On-device")
   let mic = NSButton()
+  let apply = NSButton()
+  var layout: Layout<MacDesktop>?
+  var job: Task<Void, Never>?
+  var checking = false
+  var heard = false
+  var transcribed = false
+  var busy: Bool { checking || capture != nil || recognition != nil }
   var item: NSStatusItem!
   var previous: NSRunningApplication?
   var capture: AVAudioEngine?
@@ -57,12 +90,18 @@ final class Companion: NSObject, NSApplicationDelegate, NSWindowDelegate {
       view.frame = NSRect(x: x, y: y, width: w, height: h)
       panel.contentView?.addSubview(view)
     }
-    let title = NSTextField(labelWithString: "What do you need?")
+    let title = NSTextField(labelWithString: "Jarvis  ·  V0.6")
     title.font = .systemFont(ofSize: 21, weight: .semibold)
-    add(title, 20, 342, 300, 32)
+    add(title, 20, 342, 228, 32)
     add(
       NSButton(title: "Quit Jarvis panel", target: self, action: #selector(quit)), 390, 342, 140, 32
     )
+    apply.title = "Run layout"
+    apply.target = self
+    apply.action = #selector(runLayout)
+    apply.bezelStyle = .rounded
+    apply.isHidden = true
+    add(apply, 255, 342, 132, 32)
     input.placeholderString = "Dictate or type here. Review before running."
     input.font = .systemFont(ofSize: 16)
     input.isEditable = true
@@ -152,47 +191,98 @@ final class Companion: NSObject, NSApplicationDelegate, NSWindowDelegate {
     }
     NSApp.activate(ignoringOtherApps: true)
     panel.makeKeyAndOrderFront(nil)
-    panel.makeFirstResponder(input)
+    if !busy && job == nil { panel.makeFirstResponder(input) }
   }
   @objc func quit() {
+    discardLayout()
     stop()
     NSApp.terminate(nil)
   }
   func windowWillClose(_ n: Notification) {
+    discardLayout()
     stop()
     connection?.cancel()
     connection = nil
   }
   @objc func clear() {
+    discardLayout()
     connection?.cancel()
     connection = nil
     stop()
+    lastCommand = ""
     input.stringValue = ""
     output.string = ""
     status.stringValue = "Ready"
   }
   @objc func copyText() {
-    guard capture == nil, recognition == nil, !input.stringValue.isEmpty else { return }
+    guard !busy, job == nil, !input.stringValue.isEmpty else { return }
     NSPasteboard.general.prepareForNewContents(with: .currentHostOnly)
     NSPasteboard.general.setString(input.stringValue, forType: .string)
     input.stringValue = ""
     panel.close()
     previous?.activate(options: [])
   }
+  func discardLayout() {
+    layout?.cancelled = true
+    job?.cancel()
+    job = nil
+    layout = nil
+    apply.isHidden = true
+    if !busy { input.isEditable = true }
+  }
+  @objc func runLayout() {
+    guard !busy, job == nil, let session = layout,
+      case .workspace(let name, let names) = plan(input.stringValue, routines),
+      names == session.names, name == previewName
+    else {
+      discardLayout()
+      output.string = "Request changed. Preview again."
+      return
+    }
+    if !session.desktop.allowed {
+      _ = AXIsProcessTrustedWithOptions(["AXTrustedCheckOptionPrompt": true] as CFDictionary)
+      status.stringValue = "Allow Accessibility for Jarvis Companion, then retry."
+      return
+    }
+    apply.isHidden = true
+    input.isEditable = false
+    status.stringValue = "Arranging windows… Clear to stop."
+    job = Task { @MainActor in
+      await session.run()
+      guard self.layout === session else { return }
+      self.job = nil
+      self.input.isEditable = true
+      self.status.stringValue = session.done ? "Workspace ready" : "Stopped · Review before retry"
+      self.output.string =
+        session.preview + "\n"
+        + session.names.indices.map {
+          (session.verified.contains($0) ? "✓ " : "○ ") + session.names[$0]
+        }.joined(separator: "    ") + "\n" + session.message
+      self.apply.title = "Retry layout"
+      self.apply.isHidden = session.done
+    }
+  }
+  var lastCommand = ""
+  var previewName = ""
   @objc func help() {
+    guard job == nil else { return }
+    discardLayout()
     output.string = """
       Briefing   •   Tasks   •   Task call the garage
       Remember I prefer afternoon appointments
       Open Calendar and Notes   •   Left half   •   Right half   •   Maximize
       Teach focus to open Calendar and Notes
-      Start focus   •   Routines   •   Forget routine focus
+      Workspace focus → Preview, then Run layout   •   Start focus
+        Routines   •   Forget routine focus
       Copy text returns to your app. Press ⌘V to paste.
       Apps: \(apps.keys.sorted().prefix(7).joined(separator:", "))
       \(apps.keys.sorted().dropFirst(7).joined(separator:", "))
       """
   }
   @objc func run() {
-    guard capture == nil && recognition == nil else {
+    guard job == nil else { return }
+    discardLayout()
+    guard !busy else {
       status.stringValue = "Stop dictation before running."
       return
     }
@@ -200,8 +290,25 @@ final class Companion: NSObject, NSApplicationDelegate, NSWindowDelegate {
     connection?.cancel()
     connection = nil
     status.stringValue = "Local command"
-    if command != .invalid { input.selectText(nil) }
+    if command != .invalid {
+      lastCommand = input.stringValue
+      input.selectText(nil)
+    }
     switch command {
+    case .workspace(let name, let names):
+      guard let screen = panel.screen,
+        names.allSatisfy({ FileManager.default.fileExists(atPath: apps[$0]!) })
+      else {
+        output.string = "Missing display or app. Nothing opened."
+        return
+      }
+      let session = Layout(MacDesktop(panel, screen), names)
+      layout = session
+      previewName = name
+      status.stringValue = "Preview · " + name + " · Choose Run layout to proceed"
+      output.string = session.preview
+      apply.title = "Run layout"
+      apply.isHidden = false
     case .local(let text): send(text)
     case .open(let names):
       let urls = names.compactMap { apps[$0].map { URL(fileURLWithPath: $0) } }
@@ -214,6 +321,7 @@ final class Companion: NSObject, NSApplicationDelegate, NSWindowDelegate {
         NSWorkspace.shared.openApplication(at: url, configuration: NSWorkspace.OpenConfiguration())
         { app, error in
           DispatchQueue.main.async {
+            guard self.layout == nil else { return }
             self.output.string +=
               (app == nil ? "Could not open " : "Opened ")
               + url.deletingPathExtension().lastPathComponent + "\n"
@@ -281,13 +389,15 @@ final class Companion: NSObject, NSApplicationDelegate, NSWindowDelegate {
     let c = NWConnection(to: .unix(path: path), using: .tcp)
     connection = c
     output.string = "Contacting local Jarvis…"
-    func finish(_ result: String) {
-      guard self.connection === c else { return }
-      self.connection = nil
-      c.cancel()
-      self.output.string = result
+    nonisolated func finish(_ result: String) {
+      DispatchQueue.main.async {
+        guard self.connection === c else { return }
+        self.connection = nil
+        c.cancel()
+        self.output.string = result
+      }
     }
-    func receive(_ accumulated: Data) {
+    nonisolated func receive(_ accumulated: Data) {
       c.receive(minimumIncompleteLength: 1, maximumLength: 98304) { bytes, _, complete, error in
         let data = accumulated + (bytes ?? Data())
         if error != nil || data.count > 98304 {
@@ -314,6 +424,7 @@ final class Companion: NSObject, NSApplicationDelegate, NSWindowDelegate {
   }
   func stop() {
     generation += 1
+    checking = false
     capture?.stop()
     capture?.inputNode.removeTap(onBus: 0)
     capture = nil
@@ -326,15 +437,23 @@ final class Companion: NSObject, NSApplicationDelegate, NSWindowDelegate {
     status.stringValue = "Review your text before using it."
   }
   @objc func toggle() {
+    guard job == nil else { return }
+    discardLayout()
+    if checking {
+      stop()
+      status.stringValue = "Dictation cancelled."
+      return
+    }
     if capture != nil {
       capture?.stop()
       capture?.inputNode.removeTap(onBus: 0)
       capture = nil
       request?.endAudio()
+      mic.title = "Finishing"
       status.stringValue = "Finishing dictation…"
       let current = generation
       DispatchQueue.main.asyncAfter(deadline: .now() + 2) {
-        if self.generation == current { self.stop() }
+        if self.generation == current { self.finishSpeech() }
       }
       return
     }
@@ -345,27 +464,52 @@ final class Companion: NSObject, NSApplicationDelegate, NSWindowDelegate {
     }
     generation += 1
     let id = generation
+    checking = true
+    mic.title = "Cancel"
+    input.isEditable = false
     status.stringValue = "Checking microphone and speech access…"
     AVCaptureDevice.requestAccess(for: .audio) { granted in
-      guard granted else {
-        DispatchQueue.main.async {
+      DispatchQueue.main.async {
+        guard id == self.generation && self.panel.isVisible else { return }
+        guard granted else {
+          self.stop()
           self.status.stringValue = "Enable Microphone in Privacy & Security."
+          return
         }
-        return
-      }
-      SFSpeechRecognizer.requestAuthorization { permission in
-        DispatchQueue.main.async {
-          guard id == self.generation && self.panel.isVisible else { return }
-          guard permission == .authorized else {
-            self.status.stringValue = "Enable Speech Recognition in Privacy & Security."
-            return
+        SFSpeechRecognizer.requestAuthorization { permission in
+          DispatchQueue.main.async {
+            guard id == self.generation && self.panel.isVisible else { return }
+            self.checking = false
+            guard permission == .authorized else {
+              self.stop()
+              self.status.stringValue = "Enable Speech Recognition in Privacy & Security."
+              return
+            }
+            self.begin(id)
           }
-          self.begin(id)
         }
       }
     }
   }
+  func acceptWords(_ words: String, prefix: String, id: Int) {
+    guard generation == id, !words.isEmpty else { return }
+    transcribed = true
+    input.stringValue = prefix + words
+  }
+  func finishSpeech() {
+    stop()
+    if !transcribed {
+      status.stringValue =
+        heard
+        ? "Sound detected. No words recognized. Try again."
+        : "No signal. Check Sound → Input, mute and microphone access."
+    }
+  }
   func begin(_ id: Int) {
+    heard = false
+    transcribed = false
+    mic.title = "Dictate"
+    input.isEditable = true
     guard let recognizer = recognizer, recognizer.isAvailable,
       recognizer.supportsOnDeviceRecognition
     else {
@@ -382,22 +526,37 @@ final class Companion: NSObject, NSApplicationDelegate, NSWindowDelegate {
     let req = SFSpeechAudioBufferRecognitionRequest()
     req.requiresOnDeviceRecognition = true
     req.shouldReportPartialResults = true
+    req.contextualStrings =
+      ["Jarvis", "Workspace", "Briefing", "TextEdit"] + Array(routines.keys.prefix(30))
     let prefix =
-      input.stringValue.isEmpty
-        || input.currentEditor()?.selectedRange.length == input.stringValue.utf16.count
-      ? "" : input.stringValue + " "
-    node.installTap(onBus: 0, bufferSize: 1024, format: format) { buffer, _ in req.append(buffer) }
+      input.stringValue.isEmpty || input.stringValue == lastCommand ? "" : input.stringValue + " "
+    node.installTap(onBus: 0, bufferSize: 1024, format: nil) { buffer, _ in
+      req.append(buffer)
+      guard let samples = buffer.floatChannelData?[0] else { return }
+      var peak: Float = 0
+      for i in stride(from: 0, to: Int(buffer.frameLength), by: 8) {
+        peak = max(peak, abs(samples[i]))
+      }
+      let level = min(10, Int(min(1, peak) * 100))
+      DispatchQueue.main.async {
+        guard self.generation == id, self.capture != nil else { return }
+        if level > 0 { self.heard = true }
+        self.status.stringValue =
+          "● Listening  " + String(repeating: "▮", count: level)
+          + String(repeating: "·", count: 10 - level) + "   ⌃⌥D to stop · 45s limit"
+      }
+    }
     capture = engine
     request = req
     recognition = recognizer.recognitionTask(with: req) { result, error in
       DispatchQueue.main.async {
         guard self.generation == id else { return }
         if let result = result {
-          self.input.stringValue = prefix + result.bestTranscription.formattedString
+          self.acceptWords(result.bestTranscription.formattedString, prefix: prefix, id: id)
         }
         if error != nil || result?.isFinal == true {
-          self.stop()
-          if error != nil {
+          self.finishSpeech()
+          if error != nil && self.heard && !self.transcribed {
             self.status.stringValue = "Speech stopped. Check the on-device US English speech pack."
           }
         }
@@ -409,7 +568,7 @@ final class Companion: NSObject, NSApplicationDelegate, NSWindowDelegate {
       input.isEditable = false
       status.stringValue = "● Listening on this Mac · Stop with ⌃⌥D · 45 second limit"
       DispatchQueue.main.asyncAfter(deadline: .now() + 45) {
-        if self.generation == id { self.stop() }
+        if self.generation == id && self.capture != nil { self.toggle() }
       }
     } catch {
       stop()
@@ -418,7 +577,7 @@ final class Companion: NSObject, NSApplicationDelegate, NSWindowDelegate {
   }
 }
 let app = NSApplication.shared
-let companion = Companion()
+let companion = MainActor.assumeIsolated { Companion() }
 app.delegate = companion
 app.setActivationPolicy(.accessory)
 app.run()

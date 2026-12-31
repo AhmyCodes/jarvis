@@ -4,7 +4,13 @@
 
 Jarvis is a local personal assistant for following a commitment through to a result. It keeps the original request, the available offers, what’s missing and the next decision together. [Read the vision](VISION.md) · [Build plan](docs/ROADMAP.md) · [Sprint handoff](docs/STATUS.md)
 
-## V0.5 · Reach Jarvis from another Mac app
+## V0.6 · Dictate and arrange a workspace
+
+Teach a pair with **Teach split demo to open Notes and Safari**. Run **Workspace split demo** to preview. Choose **Run layout** to place and verify each window. **Start split demo** still only opens the apps. [How to use it](docs/COMPANION.md) · [How to build safer actions](docs/learning/15-computer-use.md)
+
+With an optional configured private Telegram bot, **/capture review the project tests** saves a manual task. The phone cannot drive the Mac. [Phone instructions and limits](docs/PHONE.md).
+
+## Reach Jarvis from another Mac app
 
 [Build and use the Mac companion](docs/COMPANION.md). Press **Control–Option–J** for the panel or **Control–Option–D** for dictation. Review your words and choose **Copy text** or **Run command**. Try “Teach focus to open Calendar and Notes” followed by “Start focus”. The companion runs locally while open. Dictation needs macOS permission and on-device US English support.
 

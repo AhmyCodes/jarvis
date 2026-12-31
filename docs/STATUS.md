@@ -1,15 +1,13 @@
-# Start here · V0.5 · 2026-12-30
+# Start here · V0.6 · 2026-12-30
 
-Read [README](../README.md), [phone boundaries](PHONE.md) and the [Mac guide](COMPANION.md). Priority is everyday computer use and voice capture. [Sprint 4](SPRINT-04.md) · [Architecture lesson](learning/14-recovery-and-actions.md)
+Read [README](../README.md), [phone boundaries](PHONE.md) and the [Mac guide](COMPANION.md). [Previous sprint](SPRINT-05.md) · [Computer use lesson](learning/15-computer-use.md) · [Decisions](DECISIONS.md)
 
-**Shipped** — One-shot reviews and notification intents commit together. Tasks shows recent delivery state. The optional Swift menu bar app supports two global shortcuts, on-device English dictation, clipboard handoff, local tasks and memories, app groups and window placement. An owner-only Unix socket supports a small set of local commands. No shell, autonomous UI navigation, remote control or always-on microphone.
+**Shipped** — A named pair has a separate preview, Run layout, geometry check and in-panel retry. Dictation has a level indicator, permission cancellation, stale-result protection and guidance for silence. Optional owner Telegram text /capture saves a manual task. No new listener, remote desktop execution, unattended project worker or cloud speech fallback on Mac.
 
-**Evidence** — The crash test failed with zero notifications after restart and 31 existing tests passing. Final npm test passed 35/35. npm run build and native command fixtures passed. Verified local backup, restart, both shortcut registrations, socket and a real Calculator launch. In the installed panel, taught a temporary Calculator routine, ran it and removed it. On-device speech support was reported by the Mac. Microphone transcription, physical shortcut presses and Accessibility window placement still need owner-side verification. No paid inference, live calls or live message delivery tests. No measured productivity improvement yet.
+**Evidence** — First native fixture failed to compile without Desktop and Workspace. First /capture test returned a model fixture answer. Final npm test passed 36/36, npm run build and sh mac/build passed. Synthetic Swift checks cover focus and permission loss, stale windows, rejected geometry, retry, cancellation and speech state. Signed local build installed. Database backed up, service restarted and private socket returned Online. Owner verified Control–Option–D, accurate on-device transcription and reviewed Calculator launch. No live Telegram, paid inference, phone calls or cloud integration tests. No measured productivity gain.
 
-**Limits** — macOS permission prompts and local speech assets can block dictation. Pasting is manual. Saved app groups are local preferences. No model training. Quiet periods defer one-shot notifications. Without a channel the dashboard remains the review surface. Pending notifications may deliver when a channel connects within 30 days. Failed or ambiguous deliveries need inspection. Recurring notices keep their prior behavior.
+**Limits** — Dictation is US English and stops at 45 seconds. Manual paste. An OS grant can need renewal after a rebuild. Layout may leave partial changes. Old Start and single-window commands remain independent. Pending notices can deliver when a channel connects. Read the phone guide before setup.
 
-## Next chat · V0.6
+## Next acceptance test
 
-Start with a failing acceptance test for a named workspace that opens two supported apps and places them side by side. Use a fake desktop first. Require a preview, explicit run, per-step verification, stop on permission denial, and no re-opening successful steps on retry. Test changed focus, stale targets and unsupported windows. Follow with a short owner-led dictation test and measure time saved against manual work. Keep OS grants separate from individual actions and cloud writes disabled.
-
-Run npm test, npm run build and sh mac/build. Update decisions and archive this handoff. Follow AGENTS.md before publication.
+Start with a synthetic project brief captured from the phone. Show the owner a local proposal with project, allowed files, test and budget. Reject stale revisions, replay, paths outside scope and instructions embedded in task text. Prove the proposal performs no file or shell actions. Measure five manual versus assisted layouts, including retries and interruptions. Run npm test, npm run build and sh mac/build. Archive this handoff and follow AGENTS.md before publication.

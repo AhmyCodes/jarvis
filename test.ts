@@ -796,3 +796,32 @@ test("a changed review suppresses stale delivery and repeated rejection stops af
     ["superseded", "failed"],
   );
 });
+
+test("private phone capture creates only a manual task and never dispatches the payload", async () => {
+  const t = bot();
+  const send = (id: number, text: string, sender = 12) =>
+    t.receive({
+      update_id: id,
+      message: { chat: update.message.chat, from: { id: sender }, text },
+    });
+  const request = "/capture Workspace focus";
+  assert.equal(await send(10, request, 42), undefined);
+  assert.equal(t.j.s.tasks().length, 0);
+  assert.match((await send(10, request))!, /Saved manual/);
+  assert.equal(await send(10, request), undefined);
+  assert.match((await send(11, request))!, /Already/);
+  assert.match((await send(12, "/capture /pause"))!, /Saved manual/);
+  assert.equal(t.j.s.paused, false);
+  assert.match((await send(13, "/capture first\n/resume"))!, /Invalid/);
+  t.j.pause(true);
+  assert.match((await send(14, "/capture Open Notes"))!, /paused/i);
+  assert.deepEqual(
+    t.j.s
+      .tasks()
+      .map((x) => x.objective)
+      .sort(),
+    ["/pause", "Workspace focus"],
+  );
+  assert.ok(t.j.s.tasks().every((x) => x.due === null));
+  assert.equal(t.j.s.totals().today, 0);
+});

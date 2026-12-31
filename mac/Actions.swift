@@ -1,6 +1,7 @@
 import Foundation
 
 enum Action: Equatable {
+  case workspace(String, [String])
   case open([String])
   case teach(String, [String])
   case forget(String)
@@ -35,8 +36,9 @@ func plan(_ text: String, _ routines: [String: [String]]) -> Action {
   }
   let key = raw.lowercased().trimmingCharacters(in: CharacterSet(charactersIn: ".!?"))
   func targets(_ value: String) -> [String]? {
-    let names = value.replacingOccurrences(of: " and ", with: ",").components(separatedBy: ",").map
-    {
+    let names = value.replacingOccurrences(of: "text edit", with: "textedit").replacingOccurrences(
+      of: " and ", with: ","
+    ).components(separatedBy: ",").map {
       $0.trimmingCharacters(in: .whitespaces)
     }
     guard (1...5).contains(names.count), Set(names).count == names.count,
@@ -57,6 +59,13 @@ func plan(_ text: String, _ routines: [String: [String]]) -> Action {
     }
   }
   if key.hasPrefix("forget routine ") { return .forget(String(key.dropFirst(15))) }
+  if key.hasPrefix("workspace ") {
+    let name = String(key.dropFirst(10))
+    guard let names = routines[name], names.count == 2,
+      targets(names.joined(separator: ",")) == names
+    else { return .invalid }
+    return .workspace(name, names)
+  }
   if key.hasPrefix("start "), let names = routines[String(key.dropFirst(6))],
     let checked = targets(names.joined(separator: ","))
   {

@@ -1,3 +1,4 @@
+import { localCommand } from "./companion.ts";
 import { NotDelivered } from "./outbox.ts";
 import OpenAI, { toFile } from "openai";
 import { Jarvis, Fault, safe, type ModelProvider } from "./core.ts";
@@ -125,6 +126,13 @@ export class Telegram {
         ))
           return "Voice limit exceeded";
         q = await j.paid(await this.audio(v.file_id), v.duration);
+      }
+      // An explicit capture is inert, even when the words look like another command.
+      if (typeof q === "string" && /^\s*\/capture\b/i.test(q)) {
+        const match = q.trim().match(/^\/capture[ \t]+([^\r\n\0]{1,1995})$/i);
+        if (!match)
+          return "Invalid capture. Use /capture followed by one line.";
+        return localCommand(j, "task " + match[1]);
       }
       return q ? await j.ask(q, "telegram") : "Send text or voice.";
     } catch (e) {

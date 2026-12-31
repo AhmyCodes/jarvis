@@ -1,3 +1,11 @@
+# Capture from an iPhone · V0.6
+
+The optional [Telegram setup](SETUP.md) requires an owner ID, a private bot and a running, awake Mac with internet access. It is a cloud channel. Connecting it also enables the existing bot commands and may deliver pending notices. Review those first. There is no remote desktop listener.
+
+In the owner’s private chat type **/capture** and a space, then dictate the rest with the phone keyboard. Check the final text before sending. Try **/capture review the workspace tests**. A saved task ID confirms local storage. Check **Tasks** on the Mac. The new task has no schedule. Repeating an active objective returns its ID. To act on a workspace, separately enter **Workspace split demo** in the Mac panel and review it there.
+
+Only the explicit /capture text route avoids model dispatch for this request. Other bot commands retain their normal permissions. A Telegram voice note follows the existing paid cloud transcription path before routing. Phone keyboard dictation has its own privacy settings. Never send secrets. This flow has synthetic coverage only.
+
 # Simulated callbacks · V0.4
 
 Use **Tasks → Simulated callback** or enter these commands one at a time after creating appointment 6 and saving rules. Substitute your ID. Each line represents a scripted event. The browser creates a unique event ID on each click.

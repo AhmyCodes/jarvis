@@ -40,3 +40,11 @@ Key outbox rows by committed outcome event. A single scheduler claims before sen
 ## ADR 10 · Owner-operated Mac actions
 
 Use a separate native Swift app, explicit recording with on-device US English recognition and a reviewed command. Global shortcuts avoid tracking keyboard contents. The app can launch named apps, save named groups or request window placement. It cannot accept desktop actions from the network, the server or model output. The private socket accepts a narrow command set without a general router or model. macOS preferences hold routines separately from the Jarvis database backup. Permission prompts and operating system access remain under the owner's control.
+
+## ADR 11 · Preview, apply and verify a pair of windows
+
+Reuse a two-app routine through a distinct Workspace command so existing Start commands retain their meaning. Keep one attempt in the panel. Check focus, display, process and window identity, then read back geometry. Retry with the same targets while the preview survives. Require a new preview after a stale window. Avoid blind rollback because the owner may have changed the desktop. The original single-window commands still use their earlier checks.
+
+## ADR 12 · Separate capture from authority
+
+Block Run and Copy during permission checks and recording. Discard callbacks from obsolete recording sessions. Keep a short finalization interval. The input meter retains no audio. For the existing owner-only Telegram adapter, /capture creates a manual review task through the limited local parser. Never dispatch the captured objective as a command. This adds no remote path into the desktop. The broader Telegram command router remains available separately.
