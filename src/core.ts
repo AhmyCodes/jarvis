@@ -30,6 +30,7 @@ export class Jarvis {
   read: IntegrationAdapter;
   model?: ModelProvider;
   notify?: MessageChannel;
+  lastPhoneSave?: { kind: "memory" | "task"; id: number; at: number };
   history = new Map<string, { at: number; turns: string[] }>();
   abort = new AbortController();
   busy = false;
@@ -43,6 +44,7 @@ export class Jarvis {
     this.s.set("paused", on);
     if (on) {
       this.history.clear();
+      this.lastPhoneSave = undefined;
       this.abort.abort();
       this.abort = new AbortController();
     }
@@ -127,23 +129,28 @@ export class Jarvis {
         .tasks()
         .filter((t) => !["completed", "cancelled"].includes(t.status)),
       blocked = open.filter((t) => t.blocker && t.status !== "paused");
+    const flags: string[] = [];
+    const now = Date.now();
     const groups = ["Calendar", "Gmail", "GitHub"].map((k) => {
       const r = s.get(k, { at: 0, lines: [] as string[], error: "" });
+      const age = Math.floor((now - r.at) / 60000);
+      if (r.error || !r.at || !Number.isFinite(age) || age < 0)
+        return k + " · Unavailable" + (r.error ? " — " + r.error : "");
+      if (age >= 60) return k + " · stale (" + age + " min ago)";
+      if (k !== "GitHub")
+        flags.push(
+          ...r.lines.filter((x) =>
+            /Conflict ·|Action ·|Unread Important/.test(x),
+          ),
+        );
       return (
         k +
         " · " +
-        (r.error
-          ? "Unavailable — " + r.error
-          : !r.at
-            ? "Unavailable"
-            : new Date(r.at).toLocaleString() +
-              "\n" +
-              (r.lines.slice(0, 6).join("\n") || "No matches"))
+        age +
+        " min ago\n" +
+        (r.lines.slice(0, 6).join("\n") || "No matches")
       );
     });
-    const flags = ["Calendar", "Gmail"]
-      .flatMap((k) => s.get<{ lines?: string[] }>(k, {}).lines || [])
-      .filter((x) => /Conflict ·|Action ·|Unread Important/.test(x));
     const focus =
       blocked.find((t) => t.context === "outcome") ||
       blocked[0] ||
@@ -356,6 +363,7 @@ export class Jarvis {
     }
     if (cmd === "new") {
       this.history.delete(origin);
+      if (origin === "telegram") this.lastPhoneSave = undefined;
       return "Recent chat cleared here. Saved memories and tasks remain.";
     }
     if (/^chat\s+/i.test(q)) return this.converse(q.slice(5).trim(), origin);
@@ -531,7 +539,7 @@ export class Jarvis {
       .join(" ")
       .slice(0, 500);
     if (!this.model)
-      return "AI disconnected. Try /brief, /tasks or /memory followed by a topic.";
+      return "AI disconnected. Try “Give me my daily summary”, “What’s on my plate?” or “What do you remember about …?”";
     const prior = this.history.get(origin);
     const turns =
       prior && Date.now() - prior.at < 30 * 60_000 ? prior.turns : [];

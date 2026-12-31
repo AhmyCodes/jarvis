@@ -8,7 +8,7 @@ import AppKit
   func valid(_ target: Target, _ name: String) -> Bool
   func matches(_ target: Target, _ side: Int) -> Bool
   func positioned(_ target: Target, _ side: Int) -> Bool
-  func fullScreen(_ target: Target) -> Bool
+  func fullScreen(_ target: Target) -> Bool?
   func place(_ target: Target, _ side: Int, resizeOnly: Bool) -> Bool
 }
 
@@ -56,6 +56,7 @@ import AppKit
   func run() async {
     guard !running, !done else { return }
     running = true
+    message = ""
     defer { running = false }
     for i in names.indices {
       guard safe() else { return }
@@ -70,7 +71,11 @@ import AppKit
       guard safe(), let target = targets[i] else { return }
       for correction in [false, true] {
         guard safe() else { return }
-        if desktop.fullScreen(target) {
+        guard let full = desktop.fullScreen(target) else {
+          message = "Cannot verify full-screen state. Check the window and retry."
+          return
+        }
+        if full {
           message = "Exit full screen in \(names[i]) and retry."
           return
         }
@@ -85,7 +90,15 @@ import AppKit
           message = "Cannot move \(names[i]). Check window and Accessibility."
           return
         }
-        try? await Task.sleep(nanoseconds: 250_000_000)
+        // Wait only while a move is settling. No background polling.
+        for delay in [80, 170, 250] {
+          try? await Task.sleep(nanoseconds: UInt64(delay) * 1_000_000)
+          guard safe(), desktop.fullScreen(target) == false else {
+            if message.isEmpty { message = "Window state changed. Preview again." }
+            return
+          }
+          if desktop.matches(target, i) { break }
+        }
       }
       guard safe() else { return }
       guard desktop.matches(target, i) else {
@@ -189,11 +202,11 @@ import AppKit
     return aligned(actual, expected) && abs(actual.width - expected.width) <= 2
       && abs(actual.height - expected.height) <= 2
   }
-  func fullScreen(_ t: Target) -> Bool {
-    guard let w = t.window else { return false }
+  func fullScreen(_ t: Target) -> Bool? {
+    guard let w = t.window else { return nil }
     var value: CFTypeRef?
-    return AXUIElementCopyAttributeValue(w, "AXFullScreen" as CFString, &value) == .success
-      && value as? Bool == true
+    guard AXUIElementCopyAttributeValue(w, "AXFullScreen" as CFString, &value) == .success else { return nil }
+    return value as? Bool
   }
   func place(_ t: Target, _ side: Int, resizeOnly: Bool) -> Bool {
     guard let w = t.window else { return false }
@@ -210,7 +223,7 @@ import AppKit
     var size = rect(side).size
     var point = rect(side).origin
     func ready() -> Bool {
-      guard focused, allowed, !fullScreen(t), !t.app.isTerminated, let now = current(t) else {
+      guard focused, allowed, fullScreen(t) == false, !t.app.isTerminated, let now = current(t) else {
         return false
       }
       return CFEqual(w, now)

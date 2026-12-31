@@ -271,7 +271,7 @@ if CommandLine.arguments.contains("--check") {
       Briefing   •   Tasks   •   Task call the garage
       Remember I prefer afternoon appointments
       Open Calendar and Notes   •   Left half   •   Right half   •   Maximize
-      Teach focus to open Calendar and Notes
+      Split Notes and Safari   •   Teach focus to open Calendar and Notes
       Workspace focus → Preview, then Run layout   •   Start focus
         Routines   •   Forget routine focus
       Copy text returns to your app. Press ⌘V to paste.

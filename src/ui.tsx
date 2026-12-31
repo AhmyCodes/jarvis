@@ -441,7 +441,7 @@ function App() {
             </button>
           ))}
         </nav>
-        <small>LOCAL · V0.7</small>
+        <small>LOCAL · V0.8</small>
       </aside>
       <main>
         <header>
@@ -688,6 +688,14 @@ function App() {
                   </small>
                 </div>
                 <div className="row">
+                  English voice notes{" "}
+                  <small>
+                    {d.phone.localVoice
+                      ? "Local · up to 30s"
+                      : "Local speech offline"}
+                  </small>
+                </div>
+                <div className="row">
                   Proactive messages{" "}
                   <small>{d.phone.notifications ? "On" : "Off"}</small>
                 </div>
@@ -711,9 +719,9 @@ function App() {
               <article>
                 <h2>What Jarvis can do</h2>
                 <p>
-                  Use keyboard dictation to send “Jarvis, capture check the
-                  schedule”. Review manual tasks here or send{" "}
-                  <code>/inbox</code>.
+                  Ask “What’s on my plate?” or “Give me my daily summary”. To
+                  save a task, send “Add a task to check the schedule” as text.
+                  Review voice transcripts before saving.
                 </p>
                 <button
                   onClick={() => act("ask", "/inbox")}

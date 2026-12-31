@@ -1,4 +1,6 @@
-import { localCommand } from "./companion.ts";
+import { clock } from "./store.ts";
+import type { transcribeLocal } from "./speech.ts";
+import { phoneText, readIntent } from "./conversation.ts";
 import { NotDelivered } from "./outbox.ts";
 import OpenAI, { toFile } from "openai";
 import { Jarvis, Fault, safe, type ModelProvider } from "./core.ts";
@@ -59,6 +61,52 @@ export async function telegramCall(
   return response.result;
 }
 export class Telegram {
+  localSpeech?: typeof transcribeLocal;
+  // Explicit capability. Production does not wire cloud speech to a chat key.
+  paidSpeech?: (bytes: Buffer, seconds: number) => Promise<string>;
+  private listening = false;
+  private async localNote(id: string, seconds: number) {
+    const j = this.j,
+      s = j.s,
+      signal = j.abort.signal;
+    if (seconds > 30)
+      throw new Fault("Keep local voice notes to 30 seconds or less.");
+    if (this.listening)
+      throw new Fault("Local speech busy. Try again shortly.");
+    const day = clock(s.cfg.zone).day;
+    const used = s.rows(
+      "select coalesce(sum(seconds),0) n from usage where day=? and model='local-whisper'",
+      day,
+    )[0].n;
+    if (used + seconds > 900)
+      throw new Fault(
+        "Daily local speech limit reached. Use keyboard dictation.",
+      );
+    const row = s.run(
+      "insert into usage values(null,?,?, 'local-whisper',0,0,0,?,'reserved')",
+      Date.now(),
+      day,
+      seconds,
+    ).lastInsertRowid;
+    this.listening = true;
+    try {
+      const bytes = await this.audio(id);
+      signal.throwIfAborted();
+      const text = await this.localSpeech!(bytes, signal, seconds);
+      signal.throwIfAborted();
+      s.run("update usage set state='ok' where id=?", Number(row));
+      return text;
+    } catch {
+      s.run("update usage set state='failed' where id=?", Number(row));
+      throw new Fault(
+        signal.aborted
+          ? "Paused"
+          : "Local transcription failed. Try a shorter English voice note or keyboard dictation.",
+      );
+    } finally {
+      this.listening = false;
+    }
+  }
   offsetKey: string;
   firstOffset: number;
   j: Jarvis;
@@ -148,8 +196,9 @@ export class Telegram {
     )
       return;
     try {
-      let q = typeof m.text === "string" ? m.text.trim() : "";
-      if (s.paused && !/^\/?(status|resume)$/i.test(q || "")) return "Paused";
+      const q = typeof m.text === "string" ? m.text.trim() : "";
+      if (s.paused && readIntent(q) !== "status" && !/^\/?resume$/i.test(q))
+        return "Paused";
       if (typeof q === "string" && /^\/pair\b/i.test(q))
         return "Already paired. Try /status.";
       if (typeof q === "string" && /^\/(start|help)$/i.test(q))
@@ -157,12 +206,15 @@ export class Telegram {
           "Jarvis online\n/status · /brief · /tasks · /inbox\n/capture followed by a task, or dictate “Jarvis, capture check the schedule” using your keyboard.\n/project · /remember a preference · /memory topic\n/new clears recent chat · /cost · /pause · /resume\n" +
           (j.model
             ? "Conversation enabled."
-            : "AI disconnected. Use keyboard dictation to send text commands.")
+            : "Try “What’s on my plate?” or “Give me my daily summary”. " +
+              (this.localSpeech
+                ? "Local English voice notes up to 30 seconds."
+                : "Use the keyboard microphone."))
         );
       if (m.voice) {
         const v = m.voice;
-        if (!j.model)
-          return "Voice transcription disconnected. Dictate text with your keyboard.";
+        if (!this.localSpeech && !this.paidSpeech)
+          return "Voice notes need local speech setup on your Mac. Use the keyboard microphone for text.";
         if (s.paused) return "Paused";
         if (!(
           Number.isSafeInteger(v.duration) &&
@@ -176,30 +228,20 @@ export class Telegram {
         ))
           return "Voice limit exceeded";
         const transcript = (
-          await j.paid(await this.audio(v.file_id), v.duration)
+          this.localSpeech
+            ? await this.localNote(v.file_id, v.duration)
+            : await this.paidSpeech!(await this.audio(v.file_id), v.duration)
         ).trim();
         if (s.paused) return "Paused";
         if (!transcript) return "No words recognized. Try keyboard dictation.";
-        if (
-          /^\/?(?:status|brief|briefing|where are we|tasks|my tasks|cost)[?.!]?$/i.test(
-            transcript,
-          )
-        )
-          return j.ask(transcript.replace(/[?.!]$/, ""), "telegram");
+        const intent = readIntent(transcript);
+        if (intent) return j.ask("/" + intent, "telegram");
         return (
           "Review this transcript and send it as text to continue. No action taken.\n" +
           transcript
         );
       }
-      // An explicit capture is inert, even when the words look like another command.
-      q = q.replace(/^(?:jarvis[, ]+)?capture\b/i, "/capture");
-      if (/^\/capture\b/i.test(q)) {
-        const match = q.trim().match(/^\/capture[ \t]+([^\r\n\0]{1,1995})$/i);
-        if (!match)
-          return "Invalid capture. Use /capture followed by one line.";
-        return localCommand(j, "task " + match[1]);
-      }
-      return q ? await j.ask(q, "telegram") : "Send text or voice.";
+      return q ? await phoneText(j, q) : "Send text or voice.";
     } catch (e) {
       return safe(e);
     }

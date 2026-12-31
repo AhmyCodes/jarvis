@@ -22,8 +22,9 @@ import Foundation
     func valid(_ target: String, _ name: String) -> Bool { !stale && target == name }
     func matches(_ target: String, _ side: Int) -> Bool { placed.contains(side) }
     var full = false
+    var unknownState = false
     var interrupted = false
-    func fullScreen(_ target: String) -> Bool { full }
+    func fullScreen(_ target: String) -> Bool? { unknownState ? nil : full }
     func place(_ target: String, _ side: Int, resizeOnly: Bool) -> Bool {
       if clamp { precondition(resizeOnly == attempts.contains(side)) }
       if interrupted { focused = false }
@@ -34,11 +35,20 @@ import Foundation
       return true  // A successful API return alone proves nothing.
     }
   }
+  precondition(plan("Split Notes and Safari.", [:]) == .workspace("split", ["notes", "safari"]))
+  for bad in ["split terminal and notes", "split notes and notes", "split notes and mail and safari"] {
+    precondition(plan(bad, [:]) == .invalid)
+  }
   let action = plan("Workspace focus.", ["focus": ["notes", "calendar"]])
   precondition(action == .workspace("focus", ["notes", "calendar"]))
   for names in [["notes"], ["notes", "notes"], ["notes", "terminal"]] {
     precondition(plan("Workspace focus", ["focus": names]) == .invalid)
   }
+  let unknown = Fake()
+  unknown.unknownState = true
+  let uncertain = Layout(unknown, ["notes", "calendar"])
+  await uncertain.run()
+  precondition(!uncertain.done && unknown.attempts.isEmpty)
   let clamped = Fake()
   clamped.clamp = true
   clamped.supported = true

@@ -1,4 +1,4 @@
-# Jarvis on the Mac · V0.7
+# Jarvis on the Mac · V0.8
 
 The menu bar panel accepts typed commands and push-to-talk dictation. This is a local Mac companion. It does not listen in the background or operate a phone.
 
@@ -12,6 +12,10 @@ open ".runtime/Jarvis Companion.app"
 ```
 
 The build compiles Swift, signs the local bundle ad hoc and runs the action fixtures. The app can be copied to your user Applications folder. Launch just one copy. Rebuilding may require fresh privacy grants. Startup at login is optional and is not configured here.
+
+## Quick split
+
+Type **Split Notes and Safari** and choose **Run command** to preview. Check the display and left/right order before **Run layout**. Clear stops remaining work. Already moved windows stay put. Placement checks geometry after 80 ms and, if needed, again at 250 and 500 ms. Unknown full-screen state stops placement. The panel has no Telegram control path.
 
 ## Try one minute
 

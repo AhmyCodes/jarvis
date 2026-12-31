@@ -91,6 +91,7 @@ test("rejected and uncertain sends never replay commands", async () => {
 });
 test("unreviewed voice transcriptions cannot dispatch a mutation or second model call", async () => {
   const { t, j, s } = setup();
+  t.paidSpeech = j.paid.bind(j);
   let downloads = 0,
     charges = 0;
   j.model = async () => {

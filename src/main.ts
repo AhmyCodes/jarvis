@@ -1,3 +1,4 @@
+import { speechReady, transcribeLocal } from "./speech.ts";
 import { pairTelegram } from "./pair.ts";
 import { listenLocal } from "./companion.ts";
 import { plan, reviewOffers } from "./appointments.ts";
@@ -154,6 +155,7 @@ function serve() {
     env.TELEGRAM_TOKEN && /^[1-9]\d+$/.test(env.OWNER_ID)
       ? new Telegram(j, env)
       : null;
+  if (tg && !fixture && speechReady()) tg.localSpeech = transcribeLocal;
   const server = createServer(async (req, res) => {
     res.setHeader("Cache-Control", "no-store");
     res.setHeader(
@@ -237,7 +239,7 @@ function serve() {
       if (action === "state")
         return send({
           paused: s.paused,
-          phone: phoneState(s.db, !!tg),
+          phone: { ...phoneState(s.db, !!tg), localVoice: !!tg?.localSpeech },
           projectPreview: s.get("projectPreview", ""),
           brief: j.brief(),
           tasks: s.tasks().map((t) => {
@@ -401,6 +403,20 @@ async function main() {
         "Last reply",
         phone.reply.state,
         new Date(phone.reply.at).toISOString(),
+      );
+    console.log("Local voice files", speechReady() ? "ready" : "missing");
+    const voice = d
+      .prepare(
+        "select at, state, seconds from usage where model='local-whisper' order by id desc limit 1",
+      )
+      .get();
+    if (voice)
+      console.log(
+        "Last local voice",
+        voice.state,
+        voice.seconds,
+        "seconds",
+        new Date(Number(voice.at)).toISOString(),
       );
     console.log("Proactive notifications", phone.notifications ? "on" : "off");
     d.close();

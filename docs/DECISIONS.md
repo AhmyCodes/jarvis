@@ -72,3 +72,13 @@ The demo uses exact revision, file, test and budget labels. A local transaction 
 ## ADR 17 · Preserve phone recovery state across restore
 
 When restoring an older backup, keep the live bot cursor for each pairing, replay claims and the most recent reply outcome alongside spending records and settings. Preserve the backup’s task data. A previously acknowledged task may be missing from an older backup, so inspect the restored inbox before resuming. Never re-run a Telegram message to reconstruct missing work.
+
+## ADR 18 · Separate transcription, conversation and authority
+
+The paired phone can request fixed reads by voice. Other transcripts return for review. The owner sends reviewed text for manual tasks and explicit memory. Unmatched ordinary text goes to conversation only. Preserve explicit slash commands. A chat provider cannot enable speech uploads or desktop control. Reserve local speech seconds before download and keep failed reservations against the daily limit. The worker exits after one note.
+
+Keep only an expiring item reference for conversational follow-ups. Read the current record again and exclude expired memory. Do not persist general chat as facts. A 60-minute freshness cutoff prevents old connector flags from driving the next recommendation.
+
+## ADR 19 · Preview direct splits
+
+Reuse the verified layout path for two allowlisted apps. Sample geometry only during placement. Stop when full-screen status cannot be established. The phone cannot invoke this path. No screen capture loop or remote input injection.

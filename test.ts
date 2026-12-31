@@ -24,6 +24,7 @@ const update = {
 function bot() {
   const j = make(),
     tg = new Telegram(j, { OWNER_ID: "12", TELEGRAM_TOKEN: "fixture" });
+  tg.paidSpeech = j.paid.bind(j);
   tg.audio = async () => Buffer.from("fixture");
   return tg;
 }

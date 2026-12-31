@@ -59,6 +59,9 @@ func plan(_ text: String, _ routines: [String: [String]]) -> Action {
     }
   }
   if key.hasPrefix("forget routine ") { return .forget(String(key.dropFirst(15))) }
+  if key.hasPrefix("split "), let names = targets(String(key.dropFirst(6))), names.count == 2 {
+    return .workspace("split", names)
+  }
   if key.hasPrefix("workspace ") {
     let name = String(key.dropFirst(10))
     guard let names = routines[name], names.count == 2,

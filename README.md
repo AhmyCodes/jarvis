@@ -4,9 +4,15 @@
 
 Jarvis is a local personal assistant for following a commitment through to a result. It keeps the original request, the available offers, what’s missing and the next decision together. [Read the vision](VISION.md) · [Build plan](docs/ROADMAP.md) · [Sprint handoff](docs/STATUS.md)
 
-## V0.7 · Pair an iPhone
+## V0.8 · Talk to Jarvis
 
-[Create a private Telegram bot and pair it on your Mac](docs/PHONE.md). Run `npm run pair` from the project root. Enter the bot token only in the secure local dialog. The default is direct replies only. Use keyboard dictation for text commands. No AI key required for commands. Free-form AI replies and voice-note transcription require separate provider setup.
+Ask **Hey Jarvis, give me my daily summary** or **What’s on my plate?** in the paired Telegram chat. Send **Add a task to check the schedule** or **Remember that I prefer afternoons** as text. Ask **What did you just save?** or **What do you remember about afternoons?** Use **Start over** to clear recent chat.
+
+[Set up local English voice notes](docs/PHONE.md) · [How speech, memory and costs work](docs/learning/17-local-speech.md). The Mac panel now previews **Split Notes and Safari** without teaching a routine first.
+
+## Pair an iPhone
+
+[Create a private Telegram bot and pair it on your Mac](docs/PHONE.md). Run `npm run pair` from the project root. Enter the bot token only in the secure local dialog. The default is direct replies only. Use keyboard dictation for text commands. No AI key required for commands. Open-ended model replies remain disconnected by default. Local speech works independently.
 
 From your phone, dictate **Jarvis, capture review the workspace test** with the keyboard microphone. Send `/inbox` for open manual tasks. Check **Connections** on the Mac for last poll and reply status. Try `/project demo r1 p1` for a zero-cost, simulation-only preview. [How Jarvis handles a request](docs/learning/16-phone-to-proposal.md).
 

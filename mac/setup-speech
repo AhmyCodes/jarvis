@@ -1,0 +1,30 @@
+#!/bin/sh
+# Optional local transcription. Run from the repository root on macOS.
+set -eu
+umask 077
+test "$(uname -s)" = Darwin && test -x /usr/bin/afconvert || exit 1
+mkdir -p .runtime/speech
+cd .runtime/speech
+revision=4979e04f5dcaccb36057e059bbaed8a2f5288315
+if [ ! -d source ]; then
+  git clone --depth 1 --branch v1.8.2 https://github.com/ggml-org/whisper.cpp.git source
+  git -C source remote remove origin
+fi
+test "$(git -C source rev-parse HEAD)" = "$revision"
+test -z "$(git -C source status --porcelain)"
+python3 -m venv buildenv
+buildenv/bin/python -m pip install 'cmake==3.31.6'
+export PATH="$PWD/buildenv/bin:$PATH"
+cmake -S source -B build -DGGML_METAL=OFF -DBUILD_SHARED_LIBS=OFF \
+  -DWHISPER_BUILD_TESTS=OFF -DCMAKE_BUILD_TYPE=Release \
+  "-DCMAKE_CXX_FLAGS=-isystem $(xcrun --show-sdk-path)/usr/include/c++/v1"
+cmake --build build --target whisper-cli -j 3
+checksum=a03779c86df3323075f5e796cb2ce5029f00ec8869eee3fdfb897afe36c6d002
+if [ ! -f base.en.bin ]; then
+  curl --fail --location --max-time 600 --proto '=https' --proto-redir '=https' \
+    'https://huggingface.co/ggerganov/whisper.cpp/resolve/main/ggml-base.en.bin' -o model.part
+  echo "$checksum  model.part" | shasum -a 256 -c -
+  mv model.part base.en.bin
+fi
+echo "$checksum  base.en.bin" | shasum -a 256 -c -
+echo 'English speech installed. Restart Jarvis to use it.'

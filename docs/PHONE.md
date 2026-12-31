@@ -1,11 +1,21 @@
-# Pair your iPhone · V0.7
+# Pair your iPhone · V0.8
 
 1. In Telegram on your iPhone open the verified [@BotFather](https://t.me/BotFather). Tap Start and send `/newbot`. Choose a display name and an available username ending in `bot`. Use a new dedicated bot.
 2. Keep the token private. Send `/setjoingroups` to BotFather, select your bot and choose Disable. Open the new bot’s private chat and tap Start. It cannot answer yet.
 3. On the Mac, run `npm run pair` in the checkout. Enter only the token in the secure dialog. Use a trusted device and clear any clipboard copy. Never paste a token into chat, commands or Git.
 4. Check the bot username shown on your Mac. Scan the QR with iPhone Camera, open Telegram and tap Start. Alternatively, send the exact displayed `/pair` line in the bot’s private chat. Use one method, once, within five minutes. Click Verify on the Mac after sending. The QR is a [Telegram start link](https://core.telegram.org/bots/features#deep-linking) with a temporary code. Keep it private. If no match appears, check that you sent the message to your own bot rather than BotFather. The dialog allows another check without asking for the token again. The helper checks the bot, group setting, webhook and one fresh private match. It skips the fetched backlog. It refuses an existing setup.
 5. After local confirmation, run `npm run restart`. Send `/status` and expect **Online**. Send `/help`, then try `/capture check the project tests`. Confirm the returned ID in Tasks on the Mac. Test once over cellular. Keep the Mac awake, online and running Jarvis.
-6. For a spoken command, use the iPhone keyboard microphone, review the text and send. With no AI key, use `/brief`, `/tasks`, `/remember I prefer afternoons` or `/memory afternoons`. Free-form AI and voice-note transcription are separate paid features. Use `/chat` for a conversation-only request when configured. Use `/new` to clear recent conversation on this channel.
+6. For a spoken command, use the iPhone keyboard microphone, review the text and send. With no AI key, use `/brief`, `/tasks`, `/remember I prefer afternoons` or `/memory afternoons`. Local speech is optional. Open-ended model chat remains separate. Use `/chat` for a conversation-only request when configured. Use `/new` to clear recent conversation on this channel.
+
+## Talk without slash commands
+
+For on-device processing on the Mac, run `sh mac/setup-speech` from the checkout once, then `npm run restart`. This optional installer uses Python 3, Git, Xcode Command Line Tools, CMake in a local virtual environment, pinned whisper.cpp source and checksum-verified base.en weights (about 141 MiB). Requires macOS afconvert with Ogg/Opus decoding. Tested on Intel macOS 26.3. Check Connections or `npm run phone-status` for readiness. Presence of the files alone does not test the decoder.
+
+Hold the Telegram microphone and say **Hey Jarvis, give me my daily summary**. Try **What’s on my plate?** for open manual tasks. Send one English voice note at a time, up to 30 seconds and 15 minutes per local day, subject to lower configured limits. Failed attempts count. The Mac must stay awake. Telegram carries the audio. No chat key is required.
+
+For a save, review the transcript and send the desired words as text. The iPhone keyboard microphone also sends text. Try **Add a task to buy tea**, **Remember that I prefer tea**, **What did you just save?** and **What do you remember about tea?**. Use **Start over** to clear the recent reference. Stored items remain. Use explicit slash commands for administrative task changes. Plain requests to monitor or schedule do not create background jobs.
+
+A summary uses cached data. Unavailable sources and samples at least an hour old cannot supply priority flags. Nothing is sent on a schedule. If speech fails, check the last local voice outcome and last reply with `npm run phone-status`. Try a short note in a quiet room. No automatic cloud fallback.
 
 ## Verify the full path
 
@@ -14,7 +24,7 @@
 3. Open Connections on the Mac or run `npm run phone-status`. A successful poll means Telegram answered. An accepted reply means Telegram acknowledged it. Only the phone can confirm display. Unknown replies are never automatically repeated. Check the inbox before resubmitting.
 4. Try `/project demo r1 p1` for a simulated proposal. See the latest preview in Overview or Connections. Repeat the same ID to verify replay rejection. The test name and file path are labels only.
 
-A sleeping Mac cannot respond. Messages older than 15 minutes are skipped on receipt. If you see no response, wake the Mac, wait for a fresh poll and send a new /status. Voice notes require a separately configured paid provider. Only a few read-only phrases dispatch directly from a voice note. Other transcripts are returned for review. Keyboard dictation sends ordinary text.
+A sleeping Mac cannot respond. Messages older than 15 minutes are skipped on receipt. If you see no response, wake the Mac, wait for a fresh poll and send a new /status. Voice notes require local speech files. Only a few read-only phrases dispatch directly from a voice note. Other transcripts are returned for review. Keyboard dictation sends ordinary text.
 
 **Privacy** — The bot name may be discoverable. Only the paired private account receives replies. Anyone controlling that Telegram account could access Jarvis tasks and memory. Telegram carries your messages and replies. The Mac stores the token, account ID and starting offset in the login Keychain under JarvisLocal / TELEGRAM_PAIR. SQLite stores tasks, explicit memories, update IDs and operational state. GitHub gets reviewed code, examples, synthetic tests and docs only. Proactive sends are disabled by default. The bot cannot control desktop windows.
 
