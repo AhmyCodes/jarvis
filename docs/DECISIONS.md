@@ -48,3 +48,13 @@ Reuse a two-app routine through a distinct Workspace command so existing Start c
 ## ADR 12 · Separate capture from authority
 
 Block Run and Copy during permission checks and recording. Discard callbacks from obsolete recording sessions. Keep a short finalization interval. The input meter retains no audio. For the existing owner-only Telegram adapter, /capture creates a manual review task through the limited local parser. Never dispatch the captured objective as a command. This adds no remote path into the desktop. The broader Telegram command router remains available separately.
+
+## ADR 13 · Bounded window correction
+
+A resize before a move can be clamped. Read the geometry again and allow one size-only correction on the same verified target. Recheck focus, permission and identity. Stop on full screen. Never loop until success.
+
+## ADR 14 · Owner pairing and conversational memory
+
+Use a short-lived local challenge and require matching numeric private sender and chat IDs. Store the credential bundle in Keychain. Leave proactive notifications disabled by default. A verified chat grants access to assistant commands, not a desktop session. Pairing authenticates an account and cannot distinguish a stolen session.
+
+Keep up to five short model exchanges per channel in RAM. Exclude them after 30 minutes of inactivity. Clear with /new, pause or restart. Explicit preferences and tasks persist separately. /chat bypasses command dispatch. Model text never becomes a command. See [OpenAI conversation state](https://developers.openai.com/api/docs/guides/conversation-state) for manual context management.

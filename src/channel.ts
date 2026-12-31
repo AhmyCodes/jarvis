@@ -40,7 +40,27 @@ export function provider(key: string): ModelProvider {
     };
   };
 }
+export async function telegramCall(
+  token: string,
+  method: string,
+  params: object,
+) {
+  const r = await fetch("https://api.telegram.org/bot" + token + "/" + method, {
+    method: "POST",
+    redirect: "error",
+    signal: AbortSignal.timeout(35000),
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify(params),
+  });
+  if (method === "sendMessage" && r.status === 429) throw new NotDelivered();
+  if (!r.ok) throw new Fault("Telegram HTTP " + r.status);
+  const response = (await r.json()) as any;
+  if (response.ok !== true) throw new Fault("Telegram rejected request");
+  return response.result;
+}
 export class Telegram {
+  offsetKey: string;
+  firstOffset: number;
   j: Jarvis;
   owner: string;
   token: string;
@@ -48,21 +68,13 @@ export class Telegram {
     this.j = j;
     this.owner = env.OWNER_ID;
     this.token = env.TELEGRAM_TOKEN;
+    this.firstOffset = Number(env.PAIR_OFFSET || 0);
+    this.offsetKey = this.firstOffset
+      ? "offset:" + this.token.split(":")[0] + ":" + this.firstOffset
+      : "offset";
   }
   async call(method: string, params: object) {
-    const r = await fetch(
-      "https://api.telegram.org/bot" + this.token + "/" + method,
-      {
-        method: "POST",
-        redirect: "error",
-        signal: AbortSignal.timeout(35000),
-        headers: { "content-type": "application/json" },
-        body: JSON.stringify(params),
-      },
-    );
-    if (method === "sendMessage" && r.status === 429) throw new NotDelivered();
-    if (!r.ok) throw new Fault("Telegram HTTP " + r.status);
-    return ((await r.json()) as any).result;
+    return telegramCall(this.token, method, params);
   }
   send(text: string) {
     return this.call("sendMessage", {
@@ -106,6 +118,9 @@ export class Telegram {
       String(m.from?.id) !== this.owner ||
       String(m.chat.id) !== this.owner ||
       m.from.is_bot ||
+      m.forward_origin ||
+      m.via_bot ||
+      u.update_id < this.firstOffset ||
       !Number.isSafeInteger(u.update_id)
     )
       return;
@@ -115,8 +130,20 @@ export class Telegram {
       return;
     try {
       let q = m.text;
+      if (s.paused && !/^\/?(status|resume)$/i.test(q || "")) return "Paused";
+      if (typeof q === "string" && /^\/pair\b/i.test(q))
+        return "Already paired. Try /status.";
+      if (typeof q === "string" && /^\/(start|help)$/i.test(q))
+        return (
+          "Jarvis online · /status · /brief · /tasks · /capture followed by a task · /remember a preference · /memory topic · /new clears recent chat · /cost · /pause. " +
+          (j.model
+            ? "Conversation enabled."
+            : "AI disconnected. Use keyboard dictation to send text commands.")
+        );
       if (m.voice) {
         const v = m.voice;
+        if (!j.model)
+          return "Voice transcription disconnected. Dictate text with your keyboard.";
         if (s.paused) return "Paused";
         if (!(
           v.duration > 0 &&
@@ -145,13 +172,13 @@ export class Telegram {
       try {
         const batch = await this.call("getUpdates", {
           timeout: 25,
-          offset: this.j.s.get("offset", 0),
+          offset: this.j.s.get(this.offsetKey, this.firstOffset),
           allowed_updates: ["message"],
         });
         this.j.s.set("telegram", "Connected");
         for (const u of batch) {
           const reply = await this.receive(u);
-          this.j.s.set("offset", u.update_id + 1);
+          this.j.s.set(this.offsetKey, u.update_id + 1);
           if (reply) {
             try {
               await this.send(reply);

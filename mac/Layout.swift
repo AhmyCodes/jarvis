@@ -7,7 +7,8 @@ import AppKit
   func open(_ name: String) async -> Target?
   func valid(_ target: Target, _ name: String) -> Bool
   func matches(_ target: Target, _ side: Int) -> Bool
-  func place(_ target: Target, _ side: Int) -> Bool
+  func fullScreen(_ target: Target) -> Bool
+  func place(_ target: Target, _ side: Int, resizeOnly: Bool) -> Bool
 }
 
 @MainActor final class Layout<D: Desktop> {
@@ -66,8 +67,15 @@ import AppKit
         targets[i] = target
       }
       guard safe(), let target = targets[i] else { return }
-      if !desktop.matches(target, i) {
-        guard safe(), desktop.place(target, i) else {
+      for correction in [false, true] {
+        guard safe() else { return }
+        if desktop.fullScreen(target) {
+          message = "Exit full screen in \(names[i]) and retry."
+          return
+        }
+        if desktop.matches(target, i) { break }
+        guard safe() else { return }
+        guard desktop.place(target, i, resizeOnly: correction) else {
           message = "Cannot move \(names[i]). Check window and Accessibility."
           return
         }
@@ -164,7 +172,13 @@ import AppKit
     return abs(p.x - r.minX) <= 2 && abs(p.y - r.minY) <= 2 && abs(s.width - r.width) <= 2
       && abs(s.height - r.height) <= 2
   }
-  func place(_ t: Target, _ side: Int) -> Bool {
+  func fullScreen(_ t: Target) -> Bool {
+    guard let w = t.window else { return false }
+    var value: CFTypeRef?
+    return AXUIElementCopyAttributeValue(w, "AXFullScreen" as CFString, &value) == .success
+      && value as? Bool == true
+  }
+  func place(_ t: Target, _ side: Int, resizeOnly: Bool) -> Bool {
     guard let w = t.window else { return false }
     var role: CFTypeRef?
     guard AXUIElementCopyAttributeValue(w, kAXSubroleAttribute as CFString, &role) == .success,
@@ -179,14 +193,17 @@ import AppKit
     var size = rect(side).size
     var point = rect(side).origin
     func ready() -> Bool {
-      guard focused, allowed, !t.app.isTerminated, let now = current(t) else { return false }
+      guard focused, allowed, !fullScreen(t), !t.app.isTerminated, let now = current(t) else {
+        return false
+      }
       return CFEqual(w, now)
     }
     return ready()
       && AXUIElementSetAttributeValue(
         w, kAXSizeAttribute as CFString, AXValueCreate(.cgSize, &size)!) == .success
-      && ready()
-      && AXUIElementSetAttributeValue(
-        w, kAXPositionAttribute as CFString, AXValueCreate(.cgPoint, &point)!) == .success
+      && (resizeOnly
+        || (ready()
+          && AXUIElementSetAttributeValue(
+            w, kAXPositionAttribute as CFString, AXValueCreate(.cgPoint, &point)!) == .success))
   }
 }

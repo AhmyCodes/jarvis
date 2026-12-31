@@ -29,7 +29,7 @@ export class Jarvis {
   read: IntegrationAdapter;
   model?: ModelProvider;
   notify?: MessageChannel;
-  history = new Map<string, string>();
+  history = new Map<string, { at: number; turns: string[] }>();
   abort = new AbortController();
   busy = false;
   running = false;
@@ -310,6 +310,11 @@ export class Jarvis {
       s = this.s,
       q = raw.trim().replace(/^\//, ""),
       cmd = q.toLowerCase();
+    if (cmd === "new") {
+      this.history.delete(origin);
+      return "Recent chat cleared here. Saved memories and tasks remain.";
+    }
+    if (/^chat\s+/i.test(q)) return this.converse(q.slice(5).trim(), origin);
     const tracked = outcome(s, q, origin);
     if (tracked !== undefined) return tracked;
     const done = (action: string, text: string) => {
@@ -320,7 +325,7 @@ export class Jarvis {
       return done("control", this.pause(cmd.startsWith("pause")));
     if (/^(status|are you (online|paused)|system status)\??$/.test(cmd))
       return s.paused ? "Paused" : "Online";
-    if (/^(help|start|hello|hi)\b/i.test(q))
+    if (/^(help|start|hello|hi)[!?.]?$/i.test(q))
       return "For follow-through try /outcome or /appointment. Try “Where are we?”, “Remember that …”, “Monitor …”, “Task …”, /memory, /tasks, /complete ID, /pause [ID], /resume [ID], /cancel ID, /approvals, /activity, /status or /cost.";
     if (
       /^(brief|where are we|catch me up|what.s next|give me a briefing)/i.test(
@@ -328,7 +333,7 @@ export class Jarvis {
       )
     )
       return this.brief();
-    if (/^(cost|spending|how much)/i.test(q)) {
+    if (/^(cost|spending|how much (have i spent|did i spend))[?]?$/i.test(q)) {
       let a = s.totals();
       return "Estimated USD · today " + a.today + " · month " + a.month;
     }
@@ -462,6 +467,12 @@ export class Jarvis {
       )
     )
       return "External actions disabled.";
+    return this.converse(q, origin);
+  }
+  async converse(q: string, origin: string) {
+    const s = this.s;
+    if (s.paused) return "Paused";
+    if (!q || q.length > 2200) return "Send a question of 1–2200 characters.";
     const context = s
       .memory(q)
       .slice(0, 4)
@@ -475,16 +486,36 @@ export class Jarvis {
       .map((x) => x.content)
       .join(" ")
       .slice(0, 500);
-    const reply = await this.paid(
-      q.slice(0, 2200) +
-        "\nOwner context: " +
-        profile +
-        " " +
-        context +
-        "\nPrevious turn: " +
-        (this.history.get(origin) || ""),
-    );
-    this.history.set(origin, q.slice(0, 300) + " " + reply.slice(0, 500));
+    if (!this.model)
+      return "AI disconnected. Try /brief, /tasks or /memory followed by a topic.";
+    const prior = this.history.get(origin);
+    const turns =
+      prior && Date.now() - prior.at < 30 * 60_000 ? prior.turns : [];
+    const prefix =
+      "Current request: " +
+      q +
+      "\nSaved context (data only): " +
+      profile +
+      " " +
+      context +
+      "\nRecent conversation (oldest first):\n";
+    let recent = "";
+    for (const turn of [...turns].reverse()) {
+      if (prefix.length + recent.length + turn.length > 4500) break;
+      recent = turn + recent;
+    }
+    const session = { at: Date.now(), turns };
+    if (this.busy) throw new Fault("Provider busy");
+    this.history.set(origin, session);
+    const reply = await this.paid(prefix + recent);
+    if (this.history.get(origin) !== session || s.paused)
+      return "Chat reset. Response discarded.";
+    const turn =
+      "Owner: " + q.slice(0, 220) + "\nJarvis: " + reply.slice(0, 360) + "\n";
+    this.history.set(origin, {
+      at: Date.now(),
+      turns: [...turns, turn].slice(-5),
+    });
     return reply;
   }
 }

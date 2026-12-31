@@ -825,3 +825,81 @@ test("private phone capture creates only a manual task and never dispatches the 
   assert.ok(t.j.s.tasks().every((x) => x.due === null));
   assert.equal(t.j.s.totals().today, 0);
 });
+
+import { pairedOwner } from "./src/pair.ts";
+test("pairing requires one recent direct private challenge and skips backlog", () => {
+  const m = {
+    chat: { id: 12, type: "private" },
+    from: { id: 12, is_bot: false },
+    date: 100,
+    text: "/pair demo",
+  };
+  const u = { message: m, update_id: 45 };
+  const check = (batch: unknown[], time = 120) =>
+    pairedOwner(batch, "demo", 100, time);
+  assert.deepEqual(check([u, { update_id: 46 }]), { owner: "12", offset: 47 });
+  assert.throws(() => check([u, u]));
+  assert.throws(() => check([u], 401));
+  for (const change of [
+    { from: { id: 13, is_bot: false } },
+    { chat: { id: 12, type: "group" } },
+    { forward_origin: {} },
+    { date: 20 },
+    { text: "/pair other" },
+  ])
+    assert.throws(() => check([{ ...u, message: { ...m, ...change } }]));
+});
+test("recent chat retains several turns per channel, resets without forgetting preferences", async () => {
+  const j = make(),
+    prompts: string[] = [];
+  j.model = async (input) => {
+    prompts.push(String(input));
+    return { text: "response" + prompts.length, input: 10, output: 5 };
+  };
+  await j.ask("Remember I prefer hiking", "telegram");
+  await j.ask("Discuss alpine routes", "telegram");
+  await j.ask("What about spring?", "telegram");
+  await j.ask("Compare them", "telegram");
+  assert.match(prompts[2], /alpine routes/);
+  assert.match(prompts[2], /response2/);
+  await j.ask("/new", "telegram");
+  await j.ask("Discuss hiking", "telegram");
+  assert.doesNotMatch(prompts.at(-1)!, /alpine routes|response2/);
+  assert.match(prompts.at(-1)!, /prefer hiking/);
+});
+
+test("explicit conversation cannot dispatch a command and stale chat is excluded", async () => {
+  const j = make();
+  let prompt = "";
+  j.model = async (x) => {
+    prompt = String(x);
+    return { text: "ok", input: 8, output: 1 };
+  };
+  await j.ask("/chat task schedule a flight", "telegram");
+  assert.equal(j.s.tasks().length, 0);
+  j.history.get("telegram")!.at = 0;
+  await j.ask("How much time will that take?", "telegram");
+  assert.doesNotMatch(prompt, /schedule a flight/);
+  assert.match(prompt, /How much time/);
+  j.pause(true);
+  assert.equal(j.history.size, 0);
+});
+test("paired bot drops pre-pair, forwarded and paused data requests", async () => {
+  const t = bot();
+  t.firstOffset = 20;
+  const send = (id: number, patch = {}) =>
+    t.receive({
+      update_id: id,
+      message: {
+        chat: update.message.chat,
+        from: update.message.from,
+        text: "/capture demo",
+        ...patch,
+      },
+    });
+  assert.equal(await send(19), undefined);
+  assert.equal(await send(20, { forward_origin: {} }), undefined);
+  t.j.pause(true);
+  assert.equal(await send(21, { text: "/tasks" }), "Paused");
+  assert.equal(t.j.s.tasks().length, 0);
+});

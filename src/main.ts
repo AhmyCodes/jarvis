@@ -1,3 +1,4 @@
+import { pairTelegram } from "./pair.ts";
 import { listenLocal } from "./companion.ts";
 import { plan, reviewOffers } from "./appointments.ts";
 import {
@@ -52,6 +53,12 @@ function secrets() {
     "GH_READ_TOKEN",
   ])
     if (!env[k]) env[k] = key(k);
+  if (!env.TELEGRAM_TOKEN && !env.OWNER_ID) {
+    const pair = key("TELEGRAM_PAIR").match(
+      /^([1-9]\d{4,15}:[\w-]{25,100}):([1-9]\d*):([1-9]\d*)$/,
+    );
+    if (pair) [, env.TELEGRAM_TOKEN, env.OWNER_ID, env.PAIR_OFFSET] = pair;
+  }
 }
 const wait = (n: number) => new Promise((r) => setTimeout(r, n));
 async function control(action: string) {
@@ -331,7 +338,7 @@ function serve() {
       listenLocal(home + "companion.sock", j);
     if (tg) {
       s.set("telegram", "Connecting");
-      j.notify = (x) => tg.send(x);
+      if (env.TELEGRAM_NOTIFICATIONS === "yes") j.notify = (x) => tg.send(x);
       void tg.poll();
     }
     const tick = () =>
@@ -344,6 +351,24 @@ function serve() {
 }
 async function main() {
   if (cmd === "serve" || fixture) return serve();
+  if (cmd === "pair") {
+    secrets();
+    if (env.TELEGRAM_TOKEN || env.OWNER_ID || key("TELEGRAM_PAIR"))
+      throw new Fault("Existing Telegram setup detected");
+    await pairTelegram();
+    if (!key("TELEGRAM_PAIR")) throw new Fault("Keychain verification failed");
+    console.log("Paired locally. Restart Jarvis and send /status.");
+    return;
+  }
+  if (cmd === "phone-status") {
+    const d = new DatabaseSync(db, { readOnly: true });
+    const state = d.prepare("select v from kv where k='telegram'").get();
+    console.log(
+      state?.v === '"Connected"' ? "Last poll connected" : "No confirmed poll",
+    );
+    d.close();
+    return;
+  }
   if (cmd === "doctor") {
     secrets();
     console.log(

@@ -1,4 +1,4 @@
-# Jarvis on the Mac · V0.6
+# Jarvis on the Mac · V0.7
 
 The menu bar panel accepts typed commands and push-to-talk dictation. This is a local Mac companion. It does not listen in the background or operate a phone.
 
@@ -44,7 +44,7 @@ Use exactly two distinct supported apps. Dialogs, minimum sizes, multiple Spaces
 - **Allow Accessibility** — In System Settings → Privacy & Security → Accessibility, enable the installed Jarvis Companion only if you accept broad UI access. Authenticate locally. Return to the panel before retrying.
 - **Focus or display changed** — Click the Jarvis panel on the intended display. Keep it in front while it works.
 - **Cannot move** — Check whether the app’s View menu says Exit Full Screen. Exit full screen manually if you want to resize that window. Dismiss any dialog yourself.
-- **Did not fit** — If the window moved, try Retry layout once. On the test Mac both apps needed a second resize after moving. If it still fails, check minimum width and screen space. A checkmark means the frame was verified. Repeating Run command instead creates a new preview.
+- **Did not fit** — Jarvis now tries one corrective resize after the move, checking the target, focus and permissions again. If the window moved, inspect it before choosing Retry layout. If it still fails, check minimum width and screen space. A checkmark means the frame was verified. Repeating Run command instead creates a new preview.
 
 ## Check dictation
 

@@ -4,7 +4,13 @@
 
 Jarvis is a local personal assistant for following a commitment through to a result. It keeps the original request, the available offers, what’s missing and the next decision together. [Read the vision](VISION.md) · [Build plan](docs/ROADMAP.md) · [Sprint handoff](docs/STATUS.md)
 
-## V0.6 · Dictate and arrange a workspace
+## V0.7 · Pair an iPhone
+
+[Create a private Telegram bot and pair it on your Mac](docs/PHONE.md). Run `npm run pair` from the project root. Enter the bot token only in the secure local dialog. The default is direct replies only. Use keyboard dictation for text commands. No AI key required for commands. Free-form AI replies and voice-note transcription require separate provider setup.
+
+Workspace now attempts one corrective resize and explains full-screen stops. [How to use the panel](docs/COMPANION.md).
+
+## Dictate and arrange a workspace
 
 Teach a pair with **Teach split demo to open Notes and Safari**. Run **Workspace split demo** to preview. Choose **Run layout** to place and verify each window. **Start split demo** still only opens the apps. [How to use it](docs/COMPANION.md) · [How to build safer actions](docs/learning/15-computer-use.md)
 

@@ -24,6 +24,7 @@
     "start": "./run node src/main.ts start",
     "stop": "./run node src/main.ts stop",
     "restart": "./run node src/main.ts restart",
+    "pair": "swiftc mac/Pair.swift -o .runtime/jarvis-pair && ./run node src/main.ts pair",
     "doctor": "./run node src/main.ts doctor",
     "status": "./run node src/main.ts status",
     "backup": "./run node src/main.ts backup",

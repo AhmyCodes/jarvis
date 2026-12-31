@@ -90,7 +90,7 @@ if CommandLine.arguments.contains("--check") {
       view.frame = NSRect(x: x, y: y, width: w, height: h)
       panel.contentView?.addSubview(view)
     }
-    let title = NSTextField(labelWithString: "Jarvis  ·  V0.6")
+    let title = NSTextField(labelWithString: "Jarvis  ·  V0.7")
     title.font = .systemFont(ofSize: 21, weight: .semibold)
     add(title, 20, 342, 228, 32)
     add(

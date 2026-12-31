@@ -1,10 +1,17 @@
-# Capture from an iPhone · V0.6
+# Pair your iPhone · V0.7
 
-The optional [Telegram setup](SETUP.md) requires an owner ID, a private bot and a running, awake Mac with internet access. It is a cloud channel. Connecting it also enables the existing bot commands and may deliver pending notices. Review those first. There is no remote desktop listener.
+1. In Telegram on your iPhone open the verified [@BotFather](https://t.me/BotFather). Tap Start and send `/newbot`. Choose a display name and an available username ending in `bot`. Use a new dedicated bot.
+2. Keep the token private. Send `/setjoingroups` to BotFather, select your bot and choose Disable. Open the new bot’s private chat and tap Start. It cannot answer yet.
+3. On the Mac, run `npm run pair` in the checkout. Enter only the token in the secure dialog. Use a trusted device and clear any clipboard copy. Never paste a token into chat, commands or Git.
+4. Check the bot username shown on your Mac. Send the displayed `/pair` message in that bot’s private chat within five minutes. Click Verify on the Mac after sending. The helper checks the bot, group setting, webhook and one fresh private match. It skips the fetched backlog. It refuses an existing setup.
+5. After local confirmation, run `npm run restart`. Send `/status` and expect **Online**. Send `/help`, then try `/capture check the project tests`. Confirm the returned ID in Tasks on the Mac. Test once over cellular. Keep the Mac awake, online and running Jarvis.
+6. For a spoken command, use the iPhone keyboard microphone, review the text and send. With no AI key, use `/brief`, `/tasks`, `/remember I prefer afternoons` or `/memory afternoons`. Free-form AI and voice-note transcription are separate paid features. Use `/chat` for a conversation-only request when configured. Use `/new` to clear recent conversation on this channel.
 
-In the owner’s private chat type **/capture** and a space, then dictate the rest with the phone keyboard. Check the final text before sending. Try **/capture review the workspace tests**. A saved task ID confirms local storage. Check **Tasks** on the Mac. The new task has no schedule. Repeating an active objective returns its ID. To act on a workspace, separately enter **Workspace split demo** in the Mac panel and review it there.
+**Privacy** — The bot name may be discoverable. Only the paired private account receives replies. Anyone controlling that Telegram account could access Jarvis tasks and memory. Telegram carries your messages and replies. The Mac stores the token, account ID and starting offset in the login Keychain under JarvisLocal / TELEGRAM_PAIR. SQLite stores tasks, explicit memories, update IDs and operational state. GitHub gets reviewed code, examples, synthetic tests and docs only. Proactive sends are disabled by default. The bot cannot control desktop windows.
 
-Only the explicit /capture text route avoids model dispatch for this request. Other bot commands retain their normal permissions. A Telegram voice note follows the existing paid cloud transcription path before routing. Phone keyboard dictation has its own privacy settings. Never send secrets. This flow has synthetic coverage only.
+**Stop** — Use `npm run stop` locally for an immediate service stop. For revocation, revoke the token with BotFather, remove the TELEGRAM_PAIR item in Keychain Access and restart. A remote /pause still allows /status and /resume. If pairing expires, repeat the setup with a fresh challenge. Do not run two consumers.
+
+See [Telegram’s tutorial](https://core.telegram.org/bots/tutorial) and [Bot API](https://core.telegram.org/bots/api#getupdates).
 
 # Simulated callbacks · V0.4
 
