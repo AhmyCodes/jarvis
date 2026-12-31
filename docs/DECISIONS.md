@@ -1,0 +1,26 @@
+ADR 1. Use isolated Node 26 LTS for Intel and native SQLite. Keep shell defaults intact.
+
+[Node LTS](https://nodejs.org/en/download) and [OpenClaw installation](https://docs.openclaw.ai/install) checked against the installed npm engine range. Built-in TypeScript stripping, SQLite, fetch, HTTP and node:test avoid native addon builds and redundant frameworks. Strict tsc checks types separately. React manages forms and conditional views, Vite builds static assets, plain CSS covers the small theme. Prettier is development only. The OpenAI SDK normalizes Responses and multipart uploads. Small fixed Google and GitHub REST calls avoid loading broad SDK clients. Revisit when pagination, more auth providers or generated API types justify the cost.
+
+## ADR 2 · Isolated runtime
+[Telegram](https://docs.openclaw.ai/channels/telegram) supports allowlists and long polling. [Message hooks](https://docs.openclaw.ai/plugins/hooks/messages) can intercept ordinary dispatch. That does not establish that all native commands, media processing, automation, retries and fallback providers pass through our atomic spending gate. No live proof of coverage was available. Keep OpenClaw installed for evaluation only, no gateway or provider credentials, plugins and tools disabled. Use one [Bot API](https://core.telegram.org/bots/api) poller. Replace it only after a native harness verifies every path under pause and zero budget. Stop the old consumer first.
+
+## ADR 3 · Deterministic coordinator
+One process and synchronous SQLite simplify the check-and-reserve boundary. Use a real transactional owner lease before adding replicas. Prefer FTS prefix search over embeddings until measured recall misses justify a second index. No LLM scheduler or tool planner. Unknown chat requires opt-in inference.
+
+## ADR 4 · Bounded inference
+Use [Luna](https://developers.openai.com/api/docs/models/gpt-6-luna) with low effort and 600 output tokens. Optional Terra only by explicit selection. Standard [text prices](https://developers.openai.com/api/docs/pricing) in USD per million input/output are 0.10/0.50 and 1/5 respectively. [Recorded transcription](https://developers.openai.com/api/docs/models/gpt-transcribe) costs $0.0045 per minute. Recheck rates before enabling. Reserve 20k input tokens for at most 4500 UTF-16 units plus instructions and the configured output ceiling. Round audio reservations up to minutes using Telegram duration. Settle on token counts or reported duration. Retain uncertain charges. There is no invoice reconciliation. Change the ledger before introducing tools, regional processing, fallback or new pricing.
+
+## 2026-12-30 · Public vision, private implementation (superseded by ADR 7)
+Publish only an independently authored vision README in AhmyCodes/jarvis. Never use that repository as a remote for this checkout. Recommend testing incremental value against Dots before additional platform investment.
+
+## 2026-12-30 · ADR 5 · Evidence before closure
+Use existing tasks for state and an append-only local event history for context. Commit each transition and its evidence together. One-shot reviews become owner decisions and cannot silently recur. A proposed slot or rehearsal has no authority to complete a task. Only an owner dashboard confirmation with nonempty evidence closes a successful outcome. This proves an assertion was recorded, not that a vendor confirmed it. Defer automatic negotiation until constraints are structured. See PHONE.md.
+
+## ADR 6 · Compare structured inputs consistently
+
+Use Node Temporal to interpret a local offer in its own zone and convert it to the owner's requested zone. Reject ambiguous or nonexistent local times. Evaluate time, pickup and maximum USD independently. Surface unknown facts even with a conflict. Preserve free text as owner context. A simulation has separate state and cannot update the real offer. This avoids paid inference and allows exact regression tests. Add model extraction only after a labeled evaluation shows a need and keep review before applying it.
+
+## ADR 7 · Public source, private state
+
+The owner authorized public source publication on 2026-12-30. This supersedes the vision-only policy. Review tracked paths explicitly. Local runtime, credentials, contact details and personal data stay outside Git. No implicit authorization for other external actions.

@@ -1,0 +1,505 @@
+import { plan, compare } from "./appointments.ts";
+import { outcome, review } from "./outcomes.ts";
+import { createHash } from "node:crypto";
+import { Store, clock, next } from "./store.ts";
+export type IntegrationAdapter = (
+  name: string,
+  signal: AbortSignal,
+) => Promise<string[]>;
+export type ModelProvider = (
+  input: string | Uint8Array,
+  settings: Store["cfg"],
+  signal: AbortSignal,
+) => Promise<{ text: string; input: number; output: number }>;
+export type MessageChannel = (message: string) => Promise<void>;
+export function policy(action: string, approved = false) {
+  if (["read", "analyze", "draft", "propose"].includes(action)) return action;
+  return action === "simulation"
+    ? approved
+      ? "simulated"
+      : "require approval"
+    : "deny";
+}
+export class Fault extends Error {}
+export const safe = (e: unknown) =>
+  e instanceof Fault ? e.message : "Request failed";
+export class Jarvis {
+  s: Store;
+  read: IntegrationAdapter;
+  model?: ModelProvider;
+  notify?: MessageChannel;
+  history = new Map<string, string>();
+  abort = new AbortController();
+  busy = false;
+  running = false;
+  constructor(s: Store, read: IntegrationAdapter, model?: ModelProvider) {
+    this.s = s;
+    this.read = read;
+    this.model = model;
+  }
+  pause(on: boolean) {
+    this.s.set("paused", on);
+    if (on) {
+      this.history.clear();
+      this.abort.abort();
+      this.abort = new AbortController();
+    }
+    return on ? "Paused" : "Online";
+  }
+  async paid(input: string | Uint8Array, seconds = 0) {
+    const s = this.s,
+      c = s.cfg,
+      start = Date.now(),
+      audio = typeof input !== "string";
+    if (s.paused || this.busy || !this.model)
+      throw new Fault(
+        s.paused
+          ? "Paused"
+          : this.busy
+            ? "Provider busy"
+            : "OpenAI disconnected. Try /help.",
+      );
+    const rate = c.model === "gpt-6-luna" ? [0.1, 0.5] : [1, 5];
+    if (
+      !["gpt-6-luna", "gpt-6.1-terra"].includes(c.model) ||
+      !Number.isFinite(c.daily + c.monthly) ||
+      !(c.output >= 64 && c.output <= 2000)
+    )
+      throw new Fault("Check settings");
+    if (
+      audio &&
+      (!(seconds > 0 && seconds <= c.seconds) || input.length > c.bytes)
+    )
+      throw new Fault("Voice limit exceeded");
+    const reserve = audio
+      ? Math.ceil(seconds / 60) * 0.0045
+      : (20000 * rate[0] + c.output * rate[1]) / 1e6;
+    const { today, month } = s.totals();
+    if (today + reserve > c.daily || month + reserve > c.monthly)
+      throw new Fault("Budget exhausted");
+    const name = audio ? "gpt-transcribe" : c.model;
+    const id = s.run(
+      "insert into usage values(null,?,?,?,?,0,0,?,'reserved')",
+      start,
+      clock(c.zone).day,
+      name,
+      reserve,
+      seconds,
+    ).lastInsertRowid;
+    this.busy = true;
+    try {
+      const r = await this.model(
+        audio ? input : input.slice(0, 4500),
+        c,
+        AbortSignal.any([this.abort.signal, AbortSignal.timeout(30000)]),
+      );
+      const cost = audio
+        ? (seconds * 0.0045) / 60
+        : (r.input * rate[0] + r.output * rate[1]) / 1e6;
+      s.run(
+        "update usage set cost=?,input=?,output=?,state='estimated' where id=?",
+        cost,
+        r.input,
+        r.output,
+        Number(id),
+      );
+      s.log("provider", name, "estimated", start, cost);
+      return r.text;
+    } catch {
+      s.log(
+        "provider",
+        name,
+        "reserved",
+        start,
+        reserve,
+        "Unconfirmed request",
+      );
+      throw new Fault("Provider failed. Estimate reserved.");
+    } finally {
+      this.busy = false;
+    }
+  }
+  brief() {
+    const s = this.s,
+      open = s
+        .tasks()
+        .filter((t) => !["completed", "cancelled"].includes(t.status)),
+      blocked = open.filter((t) => t.blocker && t.status !== "paused");
+    const groups = ["Calendar", "Gmail", "GitHub"].map((k) => {
+      const r = s.get(k, { at: 0, lines: [] as string[], error: "" });
+      return (
+        k +
+        " · " +
+        (r.error
+          ? "Unavailable — " + r.error
+          : !r.at
+            ? "Unavailable"
+            : new Date(r.at).toLocaleString() +
+              "\n" +
+              (r.lines.slice(0, 6).join("\n") || "No matches"))
+      );
+    });
+    const flags = ["Calendar", "Gmail"]
+      .flatMap((k) => s.get<{ lines?: string[] }>(k, {}).lines || [])
+      .filter((x) => /Conflict ·|Action ·|Unread Important/.test(x));
+    const focus =
+      blocked.find((t) => t.context === "outcome") ||
+      blocked[0] ||
+      open.find((t) => !t.schedule && t.status === "active");
+    return [
+      "Next · " +
+        (focus
+          ? "Review #" + focus.id + " " + focus.objective
+          : flags.length
+            ? "Review " + flags[0]
+            : "Review upcoming commitments"),
+      new Date().toLocaleString(),
+      "Commitments & assignments",
+      open
+        .map(
+          (t) =>
+            "#" +
+            t.id +
+            " " +
+            t.status +
+            " · " +
+            t.objective +
+            " " +
+            t.blocker +
+            (t.context === "outcome"
+              ? " · " +
+                t.progress +
+                (plan(s, t.id).slot ? " · " + compare(plan(s, t.id)) : "") +
+                (t.due ? " · Review " + new Date(t.due).toISOString() : "")
+              : ""),
+        )
+        .join("\n") || "None",
+      "Decisions · " + (s.get("proposal", "") || "None pending"),
+      ...groups,
+    ].join("\n");
+  }
+  async tick() {
+    const s = this.s;
+    if (s.paused || this.running) return;
+    this.running = true;
+    const signal = this.abort.signal;
+    try {
+      for (const t of s.rows(
+        "select * from tasks where status in ('scheduled','blocked','queued') and due<=? order by due limit 2",
+        Date.now(),
+      )) {
+        if (signal.aborted || s.paused) break;
+        const start = Date.now(),
+          k = t.context;
+        if (k === "outcome") {
+          const msg = review(s, t),
+            c = s.cfg,
+            h = clock(c.zone).hour;
+          const quiet =
+            c.quiet > c.wake
+              ? h >= c.quiet || h < c.wake
+              : h >= c.quiet && h < c.wake;
+          if (msg && this.notify && !quiet)
+            try {
+              await this.notify(msg);
+            } catch {
+              s.log(
+                "telegram",
+                "#" + t.id,
+                "failed",
+                start,
+                0,
+                "Delivery unknown",
+              );
+            }
+          continue;
+        }
+        let result = "",
+          reason = "";
+        try {
+          if (k === "brief" || k === "review")
+            result = (k === "review" ? t.objective + "\n" : "") + this.brief();
+          else {
+            const lines = await this.read(
+              k,
+              AbortSignal.any([signal, AbortSignal.timeout(25000)]),
+            );
+            if (signal.aborted) return;
+            s.set(k, { at: Date.now(), lines, error: "" });
+            const project = t.objective.match(
+              /(?:track of|track) (?:my )?(.+?) (?:development|progress)/i,
+            )?.[1];
+            const normalized = (x: string) =>
+              x.toLowerCase().replace(/[^a-z0-9]/g, "");
+            const filtered = /recruit/i.test(t.objective)
+              ? lines.filter((x) =>
+                  /recruit|interview|hiring|opportunity/i.test(x),
+                )
+              : project && k === "GitHub"
+                ? lines.filter((x) =>
+                    normalized(x).includes(normalized(project)),
+                  )
+                : lines;
+            result = filtered.join("\n") || "No matches";
+          }
+        } catch (e) {
+          reason = safe(e);
+          if (!signal.aborted) s.set(k, { error: reason });
+        }
+        if (signal.aborted) return;
+        const current = s.rows("select * from tasks where id=?", t.id)[0];
+        if (current.status !== t.status || current.due !== t.due) continue;
+        const retry =
+          reason && t.attempt < 2 && !/connect|expired/i.test(reason);
+        s.run(
+          "update tasks set last=?,due=?,status=?,progress=?,blocker=?,attempt=? where id=?",
+          start,
+          retry
+            ? Date.now() + 60000 * 2 ** t.attempt
+            : next(t.schedule, s.cfg.zone),
+          reason ? (retry ? "queued" : "blocked") : "scheduled",
+          reason ? "Check failed" : result.slice(0, 500),
+          reason,
+          retry ? t.attempt + 1 : 0,
+          t.id,
+        );
+        s.log(
+          "scheduler",
+          "#" + t.id,
+          reason ? "failed" : "checked",
+          start,
+          0,
+          reason,
+        );
+        const c = s.cfg,
+          h = clock(c.zone).hour,
+          quiet =
+            c.quiet > c.wake
+              ? h >= c.quiet || h < c.wake
+              : h >= c.quiet && h < c.wake;
+        const key = "notice" + t.id,
+          body = reason || result,
+          signature = createHash("sha256")
+            .update(
+              body
+                .split("\n")
+                .filter((x) => !/^\d+\/\d+\/\d+/.test(x))
+                .map((x) => x.replace(/ · \d+\/\d+\/\d+.*/, ""))
+                .join("\n"),
+            )
+            .digest("hex");
+        if (
+          this.notify &&
+          !quiet &&
+          !retry &&
+          body !== "No matches" &&
+          s.get(key, "") !== signature
+        ) {
+          try {
+            await this.notify(
+              (reason ? "Attention" : k === "brief" ? "Briefing" : "Update") +
+                " · #" +
+                t.id +
+                "\n" +
+                body,
+            );
+            s.set(key, signature);
+          } catch {
+            s.log(
+              "telegram",
+              "notification",
+              "failed",
+              start,
+              0,
+              "Delivery unknown",
+            );
+          }
+        }
+      }
+    } finally {
+      this.running = false;
+    }
+  }
+  async ask(raw: string, origin = "dashboard") {
+    const start = Date.now(),
+      s = this.s,
+      q = raw.trim().replace(/^\//, ""),
+      cmd = q.toLowerCase();
+    const tracked = outcome(s, q, origin);
+    if (tracked !== undefined) return tracked;
+    const done = (action: string, text: string) => {
+      s.log(origin, action, "ok", start);
+      return text;
+    };
+    if (/^(pause|resume)( jarvis)?$/i.test(q))
+      return done("control", this.pause(cmd.startsWith("pause")));
+    if (/^(status|are you (online|paused)|system status)\??$/.test(cmd))
+      return s.paused ? "Paused" : "Online";
+    if (/^(help|start|hello|hi)\b/i.test(q))
+      return "For follow-through try /outcome or /appointment. Try “Where are we?”, “Remember that …”, “Monitor …”, “Task …”, /memory, /tasks, /complete ID, /pause [ID], /resume [ID], /cancel ID, /approvals, /activity, /status or /cost.";
+    if (
+      /^(brief|where are we|catch me up|what.s next|give me a briefing)/i.test(
+        q,
+      )
+    )
+      return this.brief();
+    if (/^(cost|spending|how much)/i.test(q)) {
+      let a = s.totals();
+      return "Estimated USD · today " + a.today + " · month " + a.month;
+    }
+    if (/^(activity|recent activity|show activity)$/.test(cmd))
+      return (
+        s
+          .rows("select * from audit order by rowid desc limit 10")
+          .map(
+            (x) =>
+              new Date(x.at).toLocaleString() +
+              " " +
+              x.action +
+              " " +
+              x.result +
+              " " +
+              x.reason,
+          )
+          .join("\n") || "No history"
+      );
+    if (/^(approvals|pending approvals|show approvals)$/.test(cmd))
+      return (
+        s.get("proposal", "") || "No pending actions. External writes disabled."
+      );
+    if (/^propose /i.test(q)) {
+      s.set("proposal", q.slice(8));
+      return done("proposal", "Local only. External writes disabled.");
+    }
+    if (cmd === "dismiss") {
+      s.set("proposal", "");
+      return done("dismiss", "Cleared");
+    }
+    if (/^(tasks|list tasks|my tasks|show my tasks)/i.test(q))
+      return (
+        s
+          .tasks()
+          .map((t) => "#" + t.id + " " + t.status + " " + t.objective)
+          .join("\n") || "No tasks"
+      );
+    let m = q.match(/^remember (?:that )?([\s\S]+)/i);
+    if (m)
+      return done(
+        "remember",
+        "Saved memory #" + s.remember(m[1], "preference", origin),
+      );
+    m = q.match(
+      /^(?:memory|recall|what do you remember|what are my preferences|what do i prefer)\b(.*)/i,
+    );
+    if (m)
+      return (
+        s
+          .memory(m[1])
+          .map((x) => "#" + x.id + " " + x.content)
+          .join("\n") || "No matching memories"
+      );
+    m = q.match(/^(pause|resume|cancel|complete) (?:task )?#?(\d+)$/i);
+    if (m) {
+      const t = s.tasks().find((x) => x.id === +m![2]);
+      if (!t || ["completed", "cancelled"].includes(t.status))
+        return "No open assignment";
+      const state = (
+        {
+          pause: "paused",
+          cancel: "cancelled",
+          complete: "completed",
+          resume: t.schedule ? "scheduled" : "active",
+        } as Record<string, string>
+      )[m[1].toLowerCase()];
+      s.run(
+        "update tasks set status=?,due=? where id=?",
+        state,
+        state === "scheduled" ? Date.now() : null,
+        t.id,
+      );
+      return done("#" + t.id, state);
+    }
+    if (
+      /^(monitor|keep track|track |follow up|remind me|task |goal |commitment |check |schedule )/i.test(
+        q,
+      )
+    ) {
+      const k = /inbox|mail|recruit/i.test(q)
+        ? "Gmail"
+        : /github|development|repo/i.test(q)
+          ? "GitHub"
+          : /calendar/i.test(q)
+            ? "Calendar"
+            : "review";
+      const every = q.match(/every (\d+) (hour|minute)/i);
+      const at = q.match(/(?:daily |every day )?at ([01]\d|2[0-3]):([0-5]\d)/i);
+      const cadence = at
+        ? at[1] + ":" + at[2]
+        : every
+          ? String(+every[1] * (/^hour/i.test(every[2]) ? 60 : 1))
+          : /evening/i.test(q)
+            ? "19:00"
+            : /morning/i.test(q)
+              ? "08:00"
+              : /^(task |goal |commitment )/i.test(q)
+                ? ""
+                : k === "Gmail"
+                  ? "30"
+                  : k === "GitHub"
+                    ? "240"
+                    : "19:00";
+      const found = s
+        .tasks()
+        .find(
+          (x) =>
+            x.objective.toLowerCase() === cmd &&
+            !["cancelled", "completed"].includes(x.status),
+        );
+      if (found) return "Already tracking #" + found.id;
+      return done(
+        "create",
+        "Assignment #" +
+          s.add(q, k, cadence) +
+          " · " +
+          k +
+          " · " +
+          (cadence
+            ? (cadence.includes(":") ? "daily " : "every ") +
+              cadence +
+              (cadence.includes(":") ? "" : " minutes")
+            : "manual"),
+      );
+    }
+    if (
+      policy(cmd.split(" ")[0]) === "deny" &&
+      /^(send|publish|delete|submit|contact|execute|run |create calendar|approve)/i.test(
+        q,
+      )
+    )
+      return "External actions disabled.";
+    const context = s
+      .memory(q)
+      .slice(0, 4)
+      .map((x) => x.content)
+      .join("\n")
+      .slice(0, 900);
+    if (!this.model && context) return "Matching memories\n" + context;
+    const profile = s
+      .memory()
+      .filter((x) => x.category === "profile")
+      .map((x) => x.content)
+      .join(" ")
+      .slice(0, 500);
+    const reply = await this.paid(
+      q.slice(0, 2200) +
+        "\nOwner context: " +
+        profile +
+        " " +
+        context +
+        "\nPrevious turn: " +
+        (this.history.get(origin) || ""),
+    );
+    this.history.set(origin, q.slice(0, 300) + " " + reply.slice(0, 500));
+    return reply;
+  }
+}

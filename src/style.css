@@ -1,0 +1,273 @@
+* {
+  box-sizing: border-box;
+}
+body {
+  margin: 0;
+  background: #0b0e12;
+  color: #e1e8ef;
+  font:
+    14px/1.55 -apple-system,
+    BlinkMacSystemFont,
+    sans-serif;
+  --line: #242b34;
+  --ice: #75dcf7;
+}
+aside {
+  position: fixed;
+  inset: 0 auto 0 0;
+  width: 226px;
+  padding: 36px 18px;
+  background: #10141a;
+  border-right: 1px solid var(--line);
+}
+.brand,
+header,
+.row,
+.chat,
+.buttons {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.brand {
+  margin: 0 8px 44px;
+}
+i {
+  font: 36px sans-serif;
+  color: var(--ice);
+}
+b {
+  letter-spacing: 3px;
+  font-size: 17px;
+}
+small {
+  display: block;
+  color: #93a2b4;
+  font-size: 12px;
+}
+aside > small {
+  position: absolute;
+  bottom: 30px;
+  left: 32px;
+  letter-spacing: 2px;
+}
+button,
+input,
+select {
+  font: inherit;
+  color: inherit;
+  border: 1px solid #303b47;
+  border-radius: 9px;
+  background: #19212b;
+  padding: 8px 14px;
+}
+button,
+summary {
+  cursor: pointer;
+}
+button:hover,
+.on {
+  background: #18303c;
+  color: var(--ice);
+}
+nav button {
+  text-align: left;
+  width: 100%;
+  border: 0;
+  background: none;
+  color: #a4b0be;
+  margin-bottom: 5px;
+}
+nav span {
+  display: inline-block;
+  width: 32px;
+  font-size: 19px;
+}
+main {
+  margin-left: 226px;
+  padding: 36px 5vw;
+  max-width: 1460px;
+}
+header {
+  margin-bottom: 26px;
+}
+h1 {
+  font-size: 30px;
+  letter-spacing: -1px;
+  margin: 0 auto 0 0;
+}
+strong,
+a,
+em,
+summary {
+  color: var(--ice);
+  font-size: 13px;
+  font-style: normal;
+  font-weight: 500;
+}
+.warn {
+  color: #ffc48a;
+}
+.chat {
+  padding: 9px;
+  background: #141d26;
+  border: 1px solid #325365;
+  border-radius: 14px;
+  margin-bottom: 22px;
+}
+.chat button {
+  background: var(--ice);
+  color: #102332;
+  font-weight: 600;
+}
+.chat input {
+  flex: 1;
+  min-width: 0;
+  border: none;
+  background: none;
+}
+input,
+select {
+  background: #0e1319;
+  max-width: 100%;
+}
+article,
+.stats button {
+  background: #12171e;
+  border: 1px solid var(--line);
+  border-radius: 15px;
+  padding: 22px;
+  margin-bottom: 18px;
+  overflow-wrap: anywhere;
+}
+.stats,
+section {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 18px;
+}
+.stats button {
+  text-align: left;
+  color: #9daebf;
+}
+.stats b {
+  display: block;
+  font-size: 26px;
+  letter-spacing: -0.5px;
+  color: white;
+}
+section {
+  grid-template-columns: 1.25fr 1fr;
+}
+section > div {
+  min-width: 0;
+}
+h2 {
+  margin: 0 0 16px;
+  font-size: 16px;
+}
+.brief,
+.reply {
+  white-space: pre-wrap;
+  line-height: 1.85;
+  color: #c2cfdc;
+}
+.reply button {
+  float: right;
+}
+.row {
+  justify-content: space-between;
+  padding: 12px 0;
+  border-top: 1px solid var(--line);
+}
+.item {
+  padding: 8px 0;
+}
+.buttons {
+  flex-wrap: wrap;
+  margin: 12px 0;
+}
+.lock {
+  margin: 15vh auto;
+  max-width: 450px;
+}
+code {
+  color: var(--ice);
+}
+label input {
+  width: 55%;
+}
+@media (max-width: 940px) {
+  aside {
+    position: static;
+    width: auto;
+    padding: 16px;
+  }
+  .brand {
+    margin: 0 0 12px;
+  }
+  nav {
+    display: flex;
+    overflow: auto;
+  }
+  nav button {
+    width: auto;
+  }
+  aside > small,
+  nav span {
+    display: none;
+  }
+  main {
+    margin: 0;
+    padding: 16px;
+  }
+  section {
+    display: block;
+  }
+  .stats {
+    gap: 6px;
+  }
+  .stats button {
+    font-size: 11px;
+    padding: 9px;
+  }
+  .stats b {
+    font-size: 17px;
+  }
+  h1 {
+    font-size: 22px;
+  }
+  article {
+    padding: 16px;
+  }
+  .chat input {
+    padding: 5px;
+  }
+}
+
+.appointment-box {
+  padding: 12px 0;
+}
+.appointment-box details {
+  margin: 9px 0;
+}
+.appointment {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 200px), 1fr));
+  gap: 12px;
+  padding: 12px 0;
+  align-items: end;
+}
+.appointment label {
+  display: grid;
+  gap: 4px;
+  min-width: 0;
+}
+.appointment input,
+.appointment select {
+  width: 100%;
+  min-width: 0;
+}
+.appointment small {
+  grid-column: 1/-1;
+}

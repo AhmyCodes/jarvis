@@ -1,0 +1,4 @@
+#!/bin/sh
+set -eu
+export PATH="$PWD/.runtime/node_modules/.bin:$PWD/node_modules/.bin:$PATH"
+exec "$@"

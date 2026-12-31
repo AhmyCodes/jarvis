@@ -1,0 +1,36 @@
+{
+  "name": "jarvis-local",
+  "private": true,
+  "type": "module",
+  "dependencies": {
+    "openai": "^7.82.1",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1"
+  },
+  "devDependencies": {
+    "@types/node": "^26.6.12",
+    "@types/react": "^19.3.4",
+    "@types/react-dom": "^19.3.0",
+    "prettier": "^3.10.3",
+    "typescript": "^7.1.2",
+    "vite": "^8.4.6"
+  },
+  "scripts": {
+    "setup": "sh setup",
+    "build": "./run tsc && ./run vite build",
+    "test": "./run node --test test.ts",
+    "dev": "npm run build && ./run node --watch src/main.ts serve",
+    "auditclaw": "sh audit",
+    "start": "./run node src/main.ts start",
+    "stop": "./run node src/main.ts stop",
+    "restart": "./run node src/main.ts restart",
+    "doctor": "./run node src/main.ts doctor",
+    "status": "./run node src/main.ts status",
+    "backup": "./run node src/main.ts backup",
+    "restore": "./run node src/main.ts restore",
+    "pause": "./run node src/main.ts pause",
+    "resume": "./run node src/main.ts resume",
+    "login": "./run node src/main.ts login",
+    "google": "./run node src/main.ts google"
+  }
+}

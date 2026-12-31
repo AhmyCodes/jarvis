@@ -1,0 +1,3 @@
+Read docs/STATUS.md first, then README.md and docs/PHONE.md. Start with the next acceptance test. Preserve owner data. Run npm test and npm run build. Update decisions and evidence. Archive old status separately.
+
+This is a public source repository. Publish only explicitly requested source, docs, blank configuration examples and synthetic tests. Review the staged file list and scan for secrets before pushing. Never commit credentials, owner records, databases, local state, logs, exports, screenshots or private contact information. Do not configure a persistent remote in the original owner checkout. No other cloud writes, assistant shell capabilities, live calls or unmetered inference. Keep simulations clearly separate from real actions.

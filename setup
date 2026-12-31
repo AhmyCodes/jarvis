@@ -1,0 +1,9 @@
+#!/bin/sh
+set -eu
+umask 077
+if [ ! -x .runtime/node_modules/.bin/node ]; then
+ npm install --prefix .runtime node-darwin-x64@26.15.1 npm@11 --ignore-scripts
+fi
+./run npm ci
+./run npm run build
+./run node src/main.ts doctor

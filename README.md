@@ -1,35 +1,45 @@
-# JARVIS
-
-I’m building a personal AI chief of staff around one question I keep coming back to.
+# JARVIS · Personal Intelligence
 
 **What am I still responsible for that I’ve stopped thinking about?**
 
-Say I’m waiting on a refund. I have the confirmation email, the amount and a promise that it’ll arrive in ten business days. I move on. Two weeks later, who’s checking?
+Jarvis is a local personal assistant for following a commitment through to a result. It keeps the original request, the latest offer, what’s missing and the next decision together. [Read the vision](VISION.md) · [Build plan](docs/ROADMAP.md) · [Sprint handoff](docs/STATUS.md)
 
-I want to say “keep an eye on this” once. If the deadline passes, I want Jarvis to pull up the original promise, tell me what it could verify and have a follow-up ready for me to review. If it can’t see whether the money arrived, it should ask me.
+## V0.3 · Test the offer before accepting it
 
-That’s the experience I’m after across the projects I’m building, the trips I’m planning and the commitments I make to other people.
+Imagine a garage offers 10 AM. You need after 3 PM, same-day pickup and a price under a limit. Jarvis flags the time conflict and still asks about missing pickup details. It rechecks the offer when you change your rules. Even a compatible offer stays open until you supply confirmation.
 
-## The last step
+The callback simulator runs locally with scripted text. No live dialing, recording, booking, purchases or calendar writes. The comparisons use explicit fields. Notes like “avoid Tuesdays” still need manual review.
 
-Imagine I ask Jarvis to get my car serviced. I can drop it off after 3, I need it back the same day, and I want to approve any extra work.
+## Run locally
 
-The shop misses the first call. When someone calls back, the only opening is at 10 in the morning. I want Jarvis to remember why that doesn’t work, ask about another day and come back to me if there’s a tradeoff I need to make.
+Intel macOS is the tested target. The setup script bootstraps a project-local Intel Node runtime using npm. Use a trusted checkout and never put credentials in the project.
 
-Eventually, with my permission, I want Jarvis to be able to make that call, introduce itself as an AI assistant and handle the back and forth. I should know what it shared, what the shop agreed to and what’s still up in the air.
+```sh
+npm run setup
+npm start
+npm run login
+```
 
-A time the shop offered is different from a time they booked. I want Jarvis to know the difference and show me the confirmation.
+Already running an earlier version? Run `npm run backup`, `npm run build`, `npm run restart` and `npm run login`. The dashboard uses localhost:3210. No cloud key is needed for this demo.
 
-## Three things I want to be able to say
+## Try the garage example
 
-- **Where are we?** Tell me what changed, what’s stuck and which decision needs me today. Show me where that came from.
-- **Keep working on it.** Remember what a good outcome looks like. Check back when it matters and stay quiet when nothing has changed.
-- **Remember this.** Let me decide what carries forward, correct it when things change and take it with me if I switch tools.
+Open **Tasks → + Appointment**. Enter the objective and criteria. Expand **Appointment rules** and **Structured offer**. Or use dashboard chat, substituting the ID returned by the first command for 6.
 
-I want to pick up the same responsibility from my laptop, my phone or a voice conversation. I want control over what Jarvis can see, what it can do and when it needs to ask.
+```text
+/appointment Garage | Same-day pickup, approve extra work
+/rules 6 15:00 America/Los_Angeles same 100
+/slot 6 2030-06-03T10:00 America/Los_Angeles ? 80
+/context 6
+/slot 6 2030-06-03T16:00 America/Los_Angeles yes 80
+```
 
-## How I’ll know it’s worth building
+Expect **Conflict** with a pickup question, then **Compatible**. Rules use strict local “after”, same or any pickup and an inclusive maximum in USD or any. Offers use a date and time, IANA zone, yes/no/? pickup and a fee or ?. A conflicting slot takes precedence over unanswered questions. Neither result books the appointment.
 
-At the end of a week, can I point to something I would have missed, a decision I made sooner or time I got back? And did I spend less time managing Jarvis than it saved me?
+Use **Simulated callback** to start an attempt, grant or decline simulated consent, and try another slot. [Callback walkthrough](docs/PHONE.md). Use `/wait 6 24h check for a reply` for a single reminder or `/cancel 6` to close practice without claiming success.
 
-This is an early project. This repository shares the vision. The implementation is private.
+## Develop and continue
+
+Run `npm test` and `npm run build`. In a new Codex chat in this project, say **Continue Jarvis from docs/STATUS.md. Write the next acceptance test first.**
+
+[Operator guide](docs/SETUP.md) · [Architecture](docs/ARCHITECTURE.md) · [Security](docs/SECURITY.md) · [Decisions](docs/DECISIONS.md) · [Learning journal](docs/learning)
