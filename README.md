@@ -4,7 +4,13 @@
 
 Jarvis is a local personal assistant for following a commitment through to a result. It keeps the original request, the available offers, what’s missing and the next decision together. [Read the vision](VISION.md) · [Build plan](docs/ROADMAP.md) · [Sprint handoff](docs/STATUS.md)
 
-## V0.8 · Talk to Jarvis
+## V0.9 · Work from the Mac panel
+
+Press **Control–Option–J** and choose **Diagnostics**. Type **List apps** or dictate **Hey Jarvis, open Calculator** with **Control–Option–D**. Stop dictation, check the action hint and choose **Run command**. Try **Tile Notes, Safari and Calendar** for a preview, then choose **Run layout**. Clear stops remaining moves.
+
+[Panel controls](docs/COMPANION.md) · [What counts as success](docs/learning/18-verifying-actions.md) · [Phone receipts and corrections](docs/PHONE.md)
+
+## Talk to Jarvis
 
 Ask **Hey Jarvis, give me my daily summary** or **What’s on my plate?** in the paired Telegram chat. Send **Add a task to check the schedule** or **Remember that I prefer afternoons** as text. Ask **What did you just save?** or **What do you remember about afternoons?** Use **Start over** to clear recent chat.
 

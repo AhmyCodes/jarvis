@@ -36,13 +36,59 @@ import Foundation
     }
   }
   precondition(plan("Split Notes and Safari.", [:]) == .workspace("split", ["notes", "safari"]))
-  for bad in ["split terminal and notes", "split notes and notes", "split notes and mail and safari"] {
+  for bad in [
+    "split terminal and notes", "split notes and notes", "split notes and mail and safari",
+  ] {
     precondition(plan(bad, [:]) == .invalid)
   }
   let action = plan("Workspace focus.", ["focus": ["notes", "calendar"]])
   precondition(action == .workspace("focus", ["notes", "calendar"]))
   for names in [["notes"], ["notes", "notes"], ["notes", "terminal"]] {
     precondition(plan("Workspace focus", ["focus": names]) == .invalid)
+  }
+  let drift = Fake()
+  drift.supported = true
+  drift.afterPlace = { [weak drift] in
+    if drift?.attempts == [0, 1] { drift?.placed.removeAll { $0 == 0 } }
+  }
+  let interrupted = Layout(drift, ["notes", "calendar"])
+  await interrupted.run()
+  precondition(!interrupted.done && interrupted.message.contains("Preview again"))
+  drift.placed.append(0)
+  await interrupted.run()
+  precondition(!interrupted.done && drift.attempts == [0, 1], "Expired preview was reused")
+  let fresh = Layout(drift, ["notes", "calendar"])
+  await fresh.run()
+  precondition(fresh.done && drift.attempts == [0, 1])
+  precondition(plan("Diagnostics.", [:]) == .diagnostics)
+  precondition(plan("Can you please switch to Safari?", [:]) == .focus("safari"))
+  precondition(plan("Switch to Terminal", [:]) == .invalid)
+  precondition(plan("Switch to Notes and Safari", [:]) == .invalid)
+  precondition(plan("Add a task to Buy tea", [:]) == .local("task Buy tea"))
+  let four = ["notes", "calendar", "safari", "mail"]
+  precondition(
+    plan("Hey Jarvis, please tile Notes, Calendar, Safari and Mail.", [:])
+      == .workspace("tile", four))
+  precondition(plan("Workspace desk", ["desk": four]) == .workspace("desk", four))
+  precondition(plan("Tile Notes and Safari and Mail and Music and Pages", [:]) == .invalid)
+  precondition(plan("Could you open Google Chrome?", [:]) == .open(["chrome"]))
+  precondition(plan("Remember when we met?", [:]) == .invalid)
+  precondition(plan("What's on my plate?", [:]) == .local("inbox"))
+  precondition(plan("Move this window to the left.", [:]) == .window("left half"))
+  let frame = CGRect(x: -1537, y: 80, width: 1537, height: 901)
+  for count in 2...4 {
+    let boxes = (0..<count).map { tileRect(frame, count, $0) }
+    precondition(boxes.allSatisfy { frame.contains($0) })
+    precondition(
+      boxes.reduce(CGFloat(0)) { $0 + $1.width * $1.height } == frame.width * frame.height)
+    for i in boxes.indices {
+      for j in 0..<i { precondition(!boxes[i].intersects(boxes[j])) }
+    }
+    let desk = Fake()
+    desk.supported = true
+    let group = Layout(desk, Array(four.prefix(count)))
+    await group.run()
+    precondition(group.done && desk.attempts == Array(0..<count))
   }
   let unknown = Fake()
   unknown.unknownState = true
@@ -105,7 +151,10 @@ import Foundation
   d.stale = false
   d.supported = true
   await session.run()
-  precondition(session.done && d.opened == ["notes", "calendar"] && d.placed == [0, 1])
+  precondition(!session.done && session.expired)
+  let renewed = Layout(d, ["notes", "calendar"])
+  await renewed.run()
+  precondition(renewed.done && d.placed == [0, 1])
   for loseFocus in [true, false] {
     let interrupted = Fake()
     interrupted.afterOpen = { [weak interrupted] in

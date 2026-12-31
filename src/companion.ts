@@ -17,6 +17,25 @@ export function localCommand(j: Jarvis, input: string) {
         .map((t) => "#" + t.id + " · " + t.status + " · " + t.objective)
         .join("\n") || "No tasks"
     );
+  if (/^inbox$/i.test(q)) {
+    const items = j.s
+      .tasks()
+      .filter(
+        (t) => t.status === "active" && !t.schedule && t.context === "review",
+      );
+    return (
+      items.map((t) => "#" + t.id + " · " + t.objective).join("\n") ||
+      "No open manual tasks."
+    );
+  }
+  if (/^memory .+/i.test(q))
+    return (
+      j.s
+        .memory(q.slice(7))
+        .slice(0, 10)
+        .map((x) => "#" + x.id + " · " + x.content)
+        .join("\n") || "No matching memories"
+    );
   const task = q.match(/^(?:task|add task|new task)\s+(.+)$/i);
   if (task) {
     const found = j.s
@@ -30,10 +49,21 @@ export function localCommand(j: Jarvis, input: string) {
     return "Saved manual task #" + j.s.add(task[1], "review");
   }
   const memory = q.match(/^remember (?:that )?(.+)$/i);
-  if (memory)
+  if (memory) {
+    if (/^remember (?:to|when|what|who|why|how|where|if|whether)\b/i.test(q))
+      return "Nothing saved. Use Remember that followed by a fact.";
+    const found = j.s
+      .memory()
+      .find(
+        (x) =>
+          x.source === "companion" &&
+          x.content.toLowerCase() === memory[1].toLowerCase(),
+      );
+    if (found) return "Already saved memory #" + found.id;
     return (
       "Saved memory #" + j.s.remember(memory[1], "preference", "companion")
     );
+  }
   return "Unknown command. Try briefing, tasks, task … or remember …";
 }
 

@@ -42,13 +42,34 @@ if CommandLine.arguments.contains("--check") {
     fixture.acceptWords("Open Notes", prefix: "", id: fixture.generation)
     fixture.finishSpeech()
     precondition(fixture.input.stringValue == "Open Notes" && fixture.input.isEditable)
+    fixture.heard = false
+    fixture.transcribed = false
+    fixture.finishSpeech()
+    fixture.run()
+    precondition(fixture.status.stringValue.contains("No new words"))
+    fixture.clear()
+    fixture.acceptWords(
+      "Hey Jarvis, tile Notes and Safari and Mail.", prefix: "", id: fixture.generation)
+    fixture.finishSpeech()
+    precondition(fixture.status.stringValue.contains("Preview"))
+    fixture.run()
+    precondition(fixture.layout?.names.count == 3 && !fixture.apply.isHidden)
+    fixture.input.stringValue = "Open Notes"
+    fixture.runLayout()
+    precondition(fixture.layout == nil && fixture.output.string.contains("changed"))
+    fixture.clear()
+    fixture.acceptWords("Send my email", prefix: "", id: fixture.generation)
+    fixture.finishSpeech()
+    fixture.run()
+    precondition(fixture.status.stringValue.contains("No matching"))
     print("Synthetic dictation checks passed")
     exit(0)
   }
   RunLoop.main.run()
 }
 
-@MainActor final class Companion: NSObject, NSApplicationDelegate, NSWindowDelegate {
+@MainActor
+final class Companion: NSObject, NSApplicationDelegate, NSWindowDelegate, NSTextFieldDelegate {
   let panel = NSPanel(
     contentRect: NSRect(x: 0, y: 0, width: 550, height: 390), styleMask: [.titled, .closable],
     backing: .buffered, defer: false)
@@ -56,6 +77,38 @@ if CommandLine.arguments.contains("--check") {
   let output = NSTextView(frame: NSRect(x: 0, y: 0, width: 490, height: 160))
   let status = NSTextField(labelWithString: "Ready · English (US) · On-device")
   let mic = NSButton()
+  let runButton = NSButton()
+  var needsNewWords = false
+  var commandID = 0
+  func controlTextDidChange(_ obj: Notification) {
+    needsNewWords = false
+    commandID += 1
+    discardLayout()
+    explain()
+  }
+  func explain() {
+    let hint: String
+    switch plan(input.stringValue, routines) {
+    case .workspace(_, let names): hint = "Preview only · " + names.joined(separator: " → ")
+    case .focus(let name): hint = "Switch to a running app · " + name
+    case .open(let names): hint = "Open · " + names.joined(separator: ", ")
+    case .window(let position): hint = "Move previous window · " + position
+    case .local(let q):
+      let key = q.lowercased()
+      if key.hasPrefix("remember ") {
+        hint = "Save a local memory"
+      } else if ["new task ", "add task ", "task "].contains(where: { key.hasPrefix($0) }) {
+        hint = "Save a manual task · no reminder"
+      } else {
+        hint = "Read local data"
+      }
+    case .teach: hint = "Save or replace a local routine"
+    case .forget: hint = "Remove a saved routine"
+    case .invalid: hint = "No matching command. Edit or use Copy text."
+    default: hint = "Show local information"
+    }
+    status.stringValue = hint
+  }
   let apply = NSButton()
   var layout: Layout<MacDesktop>?
   var job: Task<Void, Never>?
@@ -90,9 +143,12 @@ if CommandLine.arguments.contains("--check") {
       view.frame = NSRect(x: x, y: y, width: w, height: h)
       panel.contentView?.addSubview(view)
     }
-    let title = NSTextField(labelWithString: "Jarvis  ·  V0.7")
+    let title = NSTextField(labelWithString: "Jarvis  ·  V0.9")
     title.font = .systemFont(ofSize: 21, weight: .semibold)
-    add(title, 20, 342, 228, 32)
+    add(title, 20, 342, 128, 32)
+    add(
+      NSButton(title: "Diagnostics", target: self, action: #selector(diagnostics)), 145, 342, 110,
+      32)
     add(
       NSButton(title: "Quit Jarvis panel", target: self, action: #selector(quit)), 390, 342, 140, 32
     )
@@ -102,6 +158,7 @@ if CommandLine.arguments.contains("--check") {
     apply.bezelStyle = .rounded
     apply.isHidden = true
     add(apply, 255, 342, 132, 32)
+    input.delegate = self
     input.placeholderString = "Dictate or type here. Review before running."
     input.font = .systemFont(ofSize: 16)
     input.isEditable = true
@@ -115,7 +172,11 @@ if CommandLine.arguments.contains("--check") {
     add(NSButton(title: "Copy text", target: self, action: #selector(copyText)), 115, 217, 108, 34)
     add(NSButton(title: "Clear", target: self, action: #selector(clear)), 225, 217, 75, 34)
     add(NSButton(title: "Help", target: self, action: #selector(help)), 302, 217, 76, 34)
-    add(NSButton(title: "Run command", target: self, action: #selector(run)), 390, 217, 145, 34)
+    runButton.title = "Run command"
+    runButton.target = self
+    runButton.action = #selector(run)
+    runButton.bezelStyle = .rounded
+    add(runButton, 390, 217, 145, 34)
     status.lineBreakMode = .byTruncatingTail
     add(status, 20, 187, 510, 23)
     let scroll = NSScrollView()
@@ -164,6 +225,8 @@ if CommandLine.arguments.contains("--check") {
         exit(3)
       }
       print("Both shortcuts registered")
+      diagnostics()
+      print(output.string)
       send("status")
       DispatchQueue.main.asyncAfter(deadline: .now() + 7) {
         guard self.output.string == "Online" else {
@@ -171,8 +234,9 @@ if CommandLine.arguments.contains("--check") {
           exit(1)
         }
         print("Bridge online")
-        self.input.stringValue = "Open Calculator"
-        self.run()
+        self.acceptWords("Hey Jarvis, open Calculator.", prefix: "", id: self.generation)
+        self.finishSpeech()
+        self.runButton.performClick(nil)
         DispatchQueue.main.asyncAfter(deadline: .now() + 4) {
           guard self.output.string.contains("Opened Calculator") else { exit(2) }
           print("Calculator opened")
@@ -209,6 +273,8 @@ if CommandLine.arguments.contains("--check") {
     connection?.cancel()
     connection = nil
     stop()
+    commandID += 1
+    needsNewWords = false
     lastCommand = ""
     input.stringValue = ""
     output.string = ""
@@ -219,6 +285,7 @@ if CommandLine.arguments.contains("--check") {
     NSPasteboard.general.prepareForNewContents(with: .currentHostOnly)
     NSPasteboard.general.setString(input.stringValue, forType: .string)
     input.stringValue = ""
+    needsNewWords = false
     panel.close()
     previous?.activate(options: [])
   }
@@ -259,24 +326,44 @@ if CommandLine.arguments.contains("--check") {
           (session.verified.contains($0) ? "✓ " : "○ ") + session.names[$0]
         }.joined(separator: "    ") + "\n" + session.message
       self.apply.title = "Retry layout"
-      self.apply.isHidden = session.done
+      self.apply.isHidden = session.done || session.expired
     }
   }
   var lastCommand = ""
   var previewName = ""
+  @objc func diagnostics() {
+    guard job == nil, !busy else { return }
+    discardLayout()
+    commandID += 1
+    let audio = AVCaptureDevice.authorizationStatus(for: .audio)
+    let speech = SFSpeechRecognizer.authorizationStatus()
+    let micState =
+      audio == .authorized ? "allowed" : audio == .notDetermined ? "not requested" : "blocked"
+    let speechState =
+      speech == .authorized ? "allowed" : speech == .notDetermined ? "not requested" : "blocked"
+    let local = recognizer?.supportsOnDeviceRecognition == true && recognizer?.isAvailable == true
+    status.stringValue = "Local checks · no permission changes"
+    output.string = """
+      Microphone · \(micState)     Speech Recognition · \(speechState)
+      On-device English · \(local ? "available" : "unavailable")
+      Accessibility · \(AXIsProcessTrusted() ? "allowed" : "needed for window placement")
+      Dictate requests microphone and speech access. For window control, check System Settings → Privacy & Security → Accessibility.
+      Run Status to check the Jarvis service. Telegram voice uses a separate decoder.
+      """
+  }
   @objc func help() {
     guard job == nil else { return }
     discardLayout()
     output.string = """
-      Briefing   •   Tasks   •   Task call the garage
+      Stop dictation → review the hint → Run command or Copy text
+      Daily summary   •   What’s on my plate?   •   Task call the garage
       Remember I prefer afternoon appointments
       Open Calendar and Notes   •   Left half   •   Right half   •   Maximize
-      Split Notes and Safari   •   Teach focus to open Calendar and Notes
+      Tile Notes, Safari and Mail   •   Teach focus to open Calendar and Notes
       Workspace focus → Preview, then Run layout   •   Start focus
         Routines   •   Forget routine focus
       Copy text returns to your app. Press ⌘V to paste.
-      Apps: \(apps.keys.sorted().prefix(7).joined(separator:", "))
-      \(apps.keys.sorted().dropFirst(7).joined(separator:", "))
+      List apps   •   Switch to Safari   •   Top right   •   Center window   •   Bottom left
       """
   }
   @objc func run() {
@@ -286,6 +373,16 @@ if CommandLine.arguments.contains("--check") {
       status.stringValue = "Stop dictation before running."
       return
     }
+    guard !needsNewWords else {
+      status.stringValue = "No new words. Edit, dictate again or clear before running."
+      return
+    }
+    guard connection == nil else {
+      status.stringValue = "Waiting for Jarvis. Clear to dismiss."
+      return
+    }
+    commandID += 1
+    let requestID = commandID
     let command = plan(input.stringValue, routines)
     connection?.cancel()
     connection = nil
@@ -302,13 +399,44 @@ if CommandLine.arguments.contains("--check") {
         output.string = "Missing display or app. Nothing opened."
         return
       }
-      let session = Layout(MacDesktop(panel, screen), names)
+      let session = Layout(MacDesktop(panel, screen, count: names.count), names)
       layout = session
       previewName = name
       status.stringValue = "Preview · " + name + " · Choose Run layout to proceed"
       output.string = session.preview
       apply.title = "Run layout"
       apply.isHidden = false
+    case .diagnostics: diagnostics()
+    case .focus(let name):
+      let matches = NSWorkspace.shared.runningApplications.filter {
+        $0.bundleURL?.resolvingSymlinksInPath().path
+          == URL(fileURLWithPath: apps[name]!).resolvingSymlinksInPath().path
+      }
+      guard matches.count == 1, let target = matches.first else {
+        output.string = "Need one running instance of " + name + ". Try Open " + name + "."
+        return
+      }
+      guard target.activate(options: []) else {
+        output.string = "Could not switch to " + name
+        return
+      }
+      output.string = "Checking foreground app…"
+      DispatchQueue.main.asyncAfter(deadline: .now() + 0.35) {
+        guard self.commandID == requestID else { return }
+        if NSWorkspace.shared.frontmostApplication?.processIdentifier == target.processIdentifier {
+          self.output.string = "Verified · switched to " + name
+          self.panel.orderOut(nil)
+        } else {
+          self.output.string = "Switch not verified. Check focus."
+        }
+      }
+    case .apps:
+      output.string =
+        "Available here\n"
+        + apps.keys.sorted().filter {
+          FileManager.default.fileExists(atPath: apps[$0]!)
+        }.joined(separator: ", ")
+    case .help: help()
     case .local(let text): send(text)
     case .open(let names):
       let urls = names.compactMap { apps[$0].map { URL(fileURLWithPath: $0) } }
@@ -321,9 +449,10 @@ if CommandLine.arguments.contains("--check") {
         NSWorkspace.shared.openApplication(at: url, configuration: NSWorkspace.OpenConfiguration())
         { app, error in
           DispatchQueue.main.async {
-            guard self.layout == nil else { return }
+            guard self.layout == nil, requestID == self.commandID else { return }
             self.output.string +=
-              (app == nil ? "Could not open " : "Opened ")
+              (app?.bundleURL?.resolvingSymlinksInPath() == url.resolvingSymlinksInPath()
+                && app?.isTerminated == false ? "Opened " : "Could not verify ")
               + url.deletingPathExtension().lastPathComponent + "\n"
           }
         }
@@ -360,29 +489,68 @@ if CommandLine.arguments.contains("--check") {
         "Window placement needs Accessibility permission for Jarvis Companion. Then retry."
       return
     }
-    var value: CFTypeRef?
-    guard
-      AXUIElementCopyAttributeValue(
-        AXUIElementCreateApplication(target.processIdentifier),
-        kAXFocusedWindowAttribute as CFString, &value) == .success, let v = value,
-      CFGetTypeID(v) == AXUIElementGetTypeID()
-    else {
-      output.string = "No movable window."
+    let visible = screen.visibleFrame
+    let frame = CGRect(
+      x: visible.minX, y: primary.frame.maxY - visible.maxY,
+      width: visible.width, height: visible.height)
+    let expected: CGRect
+    switch action {
+    case "maximize": expected = frame
+    case "center":
+      expected = frame.insetBy(dx: floor(frame.width / 10), dy: floor(frame.height / 10))
+    case "left half", "right half": expected = tileRect(frame, 2, action == "left half" ? 0 : 1)
+    default:
+      guard let i = ["top left", "top right", "bottom left", "bottom right"].firstIndex(of: action)
+      else { return }
+      expected = tileRect(frame, 4, i)
+    }
+    let desk = MacDesktop(panel, screen, single: expected)
+    let window = MacDesktop.Target(target)
+    func ready() -> Bool {
+      guard desk.focused, desk.allowed, !target.isTerminated,
+        let current = desk.current(window)
+      else { return false }
+      if let original = window.window {
+        guard CFEqual(original, current) else { return false }
+      } else {
+        window.window = current
+        AXUIElementSetMessagingTimeout(current, 0.35)
+      }
+      return desk.fullScreen(window) == false
+    }
+    guard ready() else {
+      output.string = "Cannot verify the previous window. Check focus, display and full screen."
       return
     }
-    let window = v as! AXUIElement
-    let frame = screen.visibleFrame
-    var size = CGSize(
-      width: action == "maximize" ? frame.width : frame.width / 2, height: frame.height)
-    var point = CGPoint(
-      x: action == "right half" ? frame.midX : frame.minX, y: primary.frame.maxY - frame.maxY)
-    let resized = AXUIElementSetAttributeValue(
-      window, kAXSizeAttribute as CFString, AXValueCreate(.cgSize, &size)!)
-    let moved = AXUIElementSetAttributeValue(
-      window, kAXPositionAttribute as CFString, AXValueCreate(.cgPoint, &point)!)
-    output.string =
-      resized == .success && moved == .success
-      ? "Window layout applied." : "The app rejected part or all of the layout."
+    if desk.matches(window, 0) {
+      output.string = "Verified · already in position."
+      return
+    }
+    guard desk.place(window, 0, resizeOnly: false) else {
+      output.string = "Move stopped. Check the window and Accessibility."
+      return
+    }
+    output.string = "Checking window position and size…"
+    input.isEditable = false
+    job = Task { @MainActor in
+      defer {
+        if !Task.isCancelled {
+          self.job = nil
+          self.input.isEditable = true
+        }
+      }
+      for delay in [80, 170, 250] {
+        try? await Task.sleep(nanoseconds: UInt64(delay) * 1_000_000)
+        guard !Task.isCancelled else { return }
+        guard ready() else { break }
+        if desk.matches(window, 0) {
+          self.output.string = "Verified · " + action
+          return
+        }
+      }
+      self.output.string =
+        "Could not verify the requested frame. Check focus and minimum window size."
+    }
   }
   func send(_ text: String) {
     let path = NSHomeDirectory() + "/.jarvis/companion.sock"
@@ -439,6 +607,7 @@ if CommandLine.arguments.contains("--check") {
   @objc func toggle() {
     guard job == nil else { return }
     discardLayout()
+    needsNewWords = true
     if checking {
       stop()
       status.stringValue = "Dictation cancelled."
@@ -464,6 +633,7 @@ if CommandLine.arguments.contains("--check") {
     }
     generation += 1
     let id = generation
+    commandID += 1
     checking = true
     mic.title = "Cancel"
     input.isEditable = false
@@ -493,12 +663,16 @@ if CommandLine.arguments.contains("--check") {
   }
   func acceptWords(_ words: String, prefix: String, id: Int) {
     guard generation == id, !words.isEmpty else { return }
+    needsNewWords = false
     transcribed = true
     input.stringValue = prefix + words
   }
   func finishSpeech() {
     stop()
-    if !transcribed {
+    if transcribed {
+      explain()
+    } else {
+      needsNewWords = true
       status.stringValue =
         heard
         ? "Sound detected. No words recognized. Try again."
@@ -528,11 +702,14 @@ if CommandLine.arguments.contains("--check") {
     req.shouldReportPartialResults = true
     req.contextualStrings =
       ["Jarvis", "Workspace", "Briefing", "TextEdit"] + Array(routines.keys.prefix(30))
+    var lastMeter = 0.0
     let prefix =
       input.stringValue.isEmpty || input.stringValue == lastCommand ? "" : input.stringValue + " "
     node.installTap(onBus: 0, bufferSize: 1024, format: nil) { buffer, _ in
       req.append(buffer)
-      guard let samples = buffer.floatChannelData?[0] else { return }
+      let now = ProcessInfo.processInfo.systemUptime
+      guard now - lastMeter >= 0.1, let samples = buffer.floatChannelData?[0] else { return }
+      lastMeter = now
       var peak: Float = 0
       for i in stride(from: 0, to: Int(buffer.frameLength), by: 8) {
         peak = max(peak, abs(samples[i]))

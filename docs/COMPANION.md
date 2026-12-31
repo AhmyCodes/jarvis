@@ -1,4 +1,4 @@
-# Jarvis on the Mac · V0.8
+# Jarvis on the Mac · V0.9
 
 The menu bar panel accepts typed commands and push-to-talk dictation. This is a local Mac companion. It does not listen in the background or operate a phone.
 
@@ -12,6 +12,26 @@ open ".runtime/Jarvis Companion.app"
 ```
 
 The build compiles Swift, signs the local bundle ad hoc and runs the action fixtures. The app can be copied to your user Applications folder. Launch just one copy. Rebuilding may require fresh privacy grants. Startup at login is optional and is not configured here.
+
+## What the buttons do
+
+**Diagnostics** reads the current app’s permission and local English availability without prompting. Run **Status** separately to check the service. Telegram speech runs on the Mac through a separate decoder and does not use the Mac microphone.
+
+**Dictate** starts capture. Stop and wait for the text. The hint explains what Run command recognizes. No command runs automatically. If no words arrive, edit, clear or dictate again before running. **Copy text** replaces the clipboard, closes the panel and leaves pasting to you. **Clear** discards the draft and cancels remaining moves. It cannot reverse a completed action.
+
+| Try this | What Run command does |
+|---|---|
+| List apps | Show installed apps on the supported list |
+| Open Calculator | Request launch or reuse and check the returned app |
+| Switch to Safari | Require a single running instance, activate it and check the foreground app |
+| Top left, Top right, Bottom left, Bottom right | Move the previous app’s focused window to a quarter and check its frame |
+| Center window | Place the previous window at roughly 80 percent width and height |
+| Tile Notes, Safari and Mail | Preview a tall left window and two stacked on the right |
+| Tile Notes, Safari, Mail and Calendar | Preview a two-by-two grid in reading order |
+| What’s on my plate? | Read open manual tasks |
+| What do you remember about tea? | Return up to ten matching active memories |
+
+App switching, opening and placement are separate actions. Some apps cannot fit a quarter of a display. A failed verification can leave an app partly moved. The panel never clicks through permission prompts.
 
 ## Quick split
 
@@ -32,23 +52,23 @@ Type **Split Notes and Safari** and choose **Run command** to preview. Check the
 | Remember I prefer afternoon appointments | Save a preference you can edit in Memory |
 | Open Calculator and Calendar | Launch supported apps on the Mac |
 
-**Help** lists supported apps. Groups accept up to five installed names. Routine names use English letters, spaces and digits. Commands and speech use English. Dictation requires US English on-device recognition. If unavailable, check the microphone and local speech assets or type. There is no cloud speech fallback. Open apps may have their own sync behavior.
+**Help** shows examples. **List apps** checks installed paths. Groups accept up to five installed names. Routine names use English letters, spaces and digits. Commands and speech use English. Dictation requires US English on-device recognition. If unavailable, check the microphone and local speech assets or type. There is no cloud speech fallback. Open apps may have their own sync behavior.
 
 ## Try a workspace
 
 1. Pick a new routine name. Teaching an existing name replaces its app list. Use **Teach split demo to open Notes and Safari**. Open ordinary resizable windows first if either app starts without a window.
 2. Run **Workspace split demo**. Read which app goes on each side of the panel’s display. **Run layout** authorizes this attempt. Keep Jarvis focused until the result appears. An app may display existing documents when opened.
-3. The panel checks both frames within two points. **Retry layout** reuses opened targets and checks completed steps. Preview again if a window closed or changed. **Clear** cancels pending steps and clears text. An open already requested may complete. No automatic rollback.
+3. The panel checks all frames within two points. **Retry layout** reuses opened targets and checks completed steps. Preview again if a window closed or changed. **Clear** cancels pending steps and clears text. An open already requested may complete. No automatic rollback.
 4. **Forget routine split demo** deletes the group. It leaves the windows where they are.
 
-Use exactly two distinct supported apps. Dialogs, minimum sizes, multiple Spaces, hidden windows and full-screen apps may prevent placement. A retry after the panel closes needs a fresh preview. Start remains a launch-only shortcut.
+Use two to four distinct supported apps for a workspace. Split requires two. Tile accepts two to four. Dialogs, minimum sizes, multiple Spaces, hidden windows and full-screen apps may prevent placement. A retry after the panel closes needs a fresh preview. Start remains a launch-only shortcut.
 
 ### If the split stops
 
 - **Allow Accessibility** — In System Settings → Privacy & Security → Accessibility, enable the installed Jarvis Companion only if you accept broad UI access. Authenticate locally. Return to the panel before retrying.
 - **Focus or display changed** — Click the Jarvis panel on the intended display. Keep it in front while it works.
 - **Cannot move** — Check whether the app’s View menu says Exit Full Screen. Exit full screen manually if you want to resize that window. Dismiss any dialog yourself.
-- **Did not fit** — Jarvis now tries one corrective resize after the move, checking the target, focus and permissions again. If the window moved, inspect it before choosing Retry layout. If it still fails, check minimum width and screen space. A checkmark means the frame was verified. Repeating Run command instead creates a new preview.
+- **Did not fit** — Jarvis now tries one corrective resize after the move, checking the target, focus and permissions again. A changed target or drift of a verified window invalidates the preview. Run the command again for a new preview. If it still fails, check minimum width and screen space. A checkmark means the frame was verified. Repeating Run command instead creates a new preview.
 
 ## Check dictation
 

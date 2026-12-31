@@ -169,7 +169,7 @@ export class Telegram {
     }
     return Buffer.concat(chunks);
   }
-  async receive(u: any) {
+  async receive(u: any, recordVoice: (result: string) => void = () => {}) {
     const m = u?.message,
       j = this.j,
       s = j.s;
@@ -196,6 +196,7 @@ export class Telegram {
     )
       return;
     try {
+      if (m.voice) recordVoice(s.paused ? "paused" : "received");
       const q = typeof m.text === "string" ? m.text.trim() : "";
       if (s.paused && readIntent(q) !== "status" && !/^\/?resume$/i.test(q))
         return "Paused";
@@ -213,8 +214,10 @@ export class Telegram {
         );
       if (m.voice) {
         const v = m.voice;
-        if (!this.localSpeech && !this.paidSpeech)
+        if (!this.localSpeech && !this.paidSpeech) {
+          recordVoice("offline");
           return "Voice notes need local speech setup on your Mac. Use the keyboard microphone for text.";
+        }
         if (s.paused) return "Paused";
         if (!(
           Number.isSafeInteger(v.duration) &&
@@ -225,16 +228,22 @@ export class Telegram {
           v.duration <= s.cfg.seconds &&
           v.file_size > 0 &&
           v.file_size <= s.cfg.bytes
-        ))
+        )) {
+          recordVoice("limit");
           return "Voice limit exceeded";
+        }
         const transcript = (
           this.localSpeech
             ? await this.localNote(v.file_id, v.duration)
             : await this.paidSpeech!(await this.audio(v.file_id), v.duration)
         ).trim();
         if (s.paused) return "Paused";
-        if (!transcript) return "No words recognized. Try keyboard dictation.";
+        if (!transcript) {
+          recordVoice("empty");
+          return "No words recognized. Try keyboard dictation.";
+        }
         const intent = readIntent(transcript);
+        recordVoice(intent ? "read" : "review");
         if (intent) return j.ask("/" + intent, "telegram");
         return (
           "Review this transcript and send it as text to continue. No action taken.\n" +
@@ -243,6 +252,14 @@ export class Telegram {
       }
       return q ? await phoneText(j, q) : "Send text or voice.";
     } catch (e) {
+      if (m.voice)
+        recordVoice(
+          s.paused
+            ? "paused"
+            : /limit|30 seconds/i.test(safe(e))
+              ? "limit"
+              : "failed",
+        );
       return safe(e);
     }
   }
@@ -269,9 +286,19 @@ export class Telegram {
         continue;
       // A real Telegram message has a server timestamp. Skip old queued
       // requests after sleep, without echoing private data into a stale chat.
+      const receipt = { at: Date.now(), result: "", reply: "pending" };
+      const recordVoice = (result: string) => {
+        receipt.result = result;
+        s.set("telegramVoice", receipt);
+      };
+      const delivery = (state: string, at = Date.now()) => {
+        s.set("telegramLastReply", { at, state });
+        if (receipt.result)
+          s.set("telegramVoice", { ...receipt, reply: state });
+      };
       const reply =
         recent(u.message?.date) && u.message?.from?.is_bot === false
-          ? await this.receive(u)
+          ? await this.receive(u, recordVoice)
           : undefined;
       offset = u.update_id + 1;
       s.set(this.offsetKey, offset);
@@ -279,14 +306,13 @@ export class Telegram {
       // Persist uncertainty before sending. Never replay a write or a reply
       // after a crash that may have happened after Telegram accepted it.
       const at = Date.now();
-      s.set("telegramLastReply", { at, state: "unknown" });
+      delivery("unknown", at);
       try {
         await this.send(reply);
-        s.set("telegramLastReply", { at: Date.now(), state: "accepted" });
+        delivery("accepted");
       } catch (error) {
         const rejected = error instanceof NotDelivered;
-        if (rejected)
-          s.set("telegramLastReply", { at: Date.now(), state: "rejected" });
+        if (rejected) delivery("rejected");
         s.log(
           "telegram",
           "reply",

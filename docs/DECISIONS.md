@@ -82,3 +82,11 @@ Keep only an expiring item reference for conversational follow-ups. Read the cur
 ## ADR 19 · Preview direct splits
 
 Reuse the verified layout path for two allowlisted apps. Sample geometry only during placement. Stop when full-screen status cannot be established. The phone cannot invoke this path. No screen capture loop or remote input injection.
+
+## ADR 20 · Verify outcomes and retire stale previews
+
+A recognized transcript is a proposed command. Stop speech and require review. A failed recording blocks reuse of old text. Check app identity for launch, foreground process for switching, and actual position and size for placement. A changed target or a moved verified window invalidates the layout even if it later appears correct. Use bounded settling checks and cap microphone meter updates at ten per second. No idle screen capture or desktop polling.
+
+## ADR 21 · Keep receipts and corrections scoped
+
+Record only the latest eligible voice attempt’s time, result and reply state separately from general Telegram delivery. Preserve it during database restore. Require an active Telegram preference, matching ID and exact previous words for a text correction. Expire the old row and insert its replacement in one transaction. Clear stale chat only after commit. No automatic save from an audio transcript.

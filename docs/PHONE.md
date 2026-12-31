@@ -1,4 +1,4 @@
-# Pair your iPhone · V0.8
+# Pair your iPhone · V0.9
 
 1. In Telegram on your iPhone open the verified [@BotFather](https://t.me/BotFather). Tap Start and send `/newbot`. Choose a display name and an available username ending in `bot`. Use a new dedicated bot.
 2. Keep the token private. Send `/setjoingroups` to BotFather, select your bot and choose Disable. Open the new bot’s private chat and tap Start. It cannot answer yet.
@@ -16,6 +16,12 @@ Hold the Telegram microphone and say **Hey Jarvis, give me my daily summary**. T
 For a save, review the transcript and send the desired words as text. The iPhone keyboard microphone also sends text. Try **Add a task to buy tea**, **Remember that I prefer tea**, **What did you just save?** and **What do you remember about tea?**. Use **Start over** to clear the recent reference. Stored items remain. Use explicit slash commands for administrative task changes. Plain requests to monitor or schedule do not create background jobs.
 
 A summary uses cached data. Unavailable sources and samples at least an hour old cannot supply priority flags. Nothing is sent on a schedule. If speech fails, check the last local voice outcome and last reply with `npm run phone-status`. Try a short note in a quiet room. No automatic cloud fallback.
+
+## Check a specific voice reply
+
+In Connections, look at **Last voice note** separately from **Last reply**. The latest eligible voice note records time, processing result and Telegram delivery state. A later text message does not replace that receipt. **Read** means a recognized read request. **Review** means the transcript was returned for review. **Limit**, **empty**, **paused**, **offline** and **failed** explain why no read ran. **Accepted** means Telegram acknowledged the reply. An unknown outcome is never automatically retried. Missing evidence cannot distinguish an unsent message, a different chat or an ignored update. No audio, transcript or sender ID is stored in this receipt.
+
+To correct a Telegram preference, ask **What do you remember about tea?** Then send **Correct memory 3 from I like tea to I prefer coffee** as text with the actual number and matching old words. The prior version expires and stays in local history. The new active record gets a new number. Recent model context clears. Ambiguous corrections change nothing. Use the Mac Memory editor for phrases containing ambiguous “ to ” separators, profile entries or other sources.
 
 ## Verify the full path
 

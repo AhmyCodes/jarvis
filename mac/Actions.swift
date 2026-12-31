@@ -8,10 +8,15 @@ enum Action: Equatable {
   case list
   case local(String)
   case window(String)
-  case invalid
+  case focus(String)
+  case help, apps, diagnostics, invalid
 }
 
 let apps = [
+  "slack": "/Applications/Slack.app",
+  "firefox": "/Applications/Firefox.app",
+  "vs code": "/Applications/Visual Studio Code.app",
+  "zoom": "/Applications/zoom.us.app",
   "notes": "/System/Applications/Notes.app",
   "calendar": "/System/Applications/Calendar.app",
   "reminders": "/System/Applications/Reminders.app",
@@ -34,17 +39,54 @@ func plan(_ text: String, _ routines: [String: [String]]) -> Action {
   guard !raw.isEmpty, raw.count <= 2000, !raw.contains(where: { $0.isNewline }) else {
     return .invalid
   }
-  let key = raw.lowercased().trimmingCharacters(in: CharacterSet(charactersIn: ".!?"))
+  let words = raw.replacingOccurrences(
+    of: #"(?i)^(?:(?:hey[, ]+)?jarvis[,.:! ]+)?(?:(?:can|could|would) you )?(?:please[, ]+)?"#,
+    with: "", options: .regularExpression)
+  let key = words.lowercased().trimmingCharacters(in: CharacterSet(charactersIn: ".!?"))
+    .replacingOccurrences(of: "’", with: "'")
+  let positions = [
+    "move this window to the left": "left half", "move this window to the right": "right half",
+    "maximize this window": "maximize", "centre window": "center", "center window": "center",
+    "top left": "top left", "top right": "top right", "bottom left": "bottom left",
+    "bottom right": "bottom right",
+  ]
+  if let position = positions[key] { return .window(position) }
+  if ["what's on my plate", "show my inbox", "inbox", "what's in my inbox"].contains(key) {
+    return .local("inbox")
+  }
+  if ["daily summary", "give me my daily summary", "catch me up"].contains(key) {
+    return .local("brief")
+  }
+  if ["status", "are you online"].contains(key) { return .local("status") }
+  if key == "help" { return .help }
+  if key == "list apps" || key == "what can you open" { return .apps }
+  if key.hasPrefix("what do you remember about ") {
+    return .local("memory " + String(key.dropFirst("what do you remember about ".count)))
+  }
+  if key.hasPrefix("add a task to ") { return .local("task " + String(words.dropFirst(14))) }
+  if key.range(
+    of: #"^remember (to|when|what|who|why|how|where|if|whether)\b"#, options: .regularExpression)
+    != nil
+  {
+    return .invalid
+  }
   func targets(_ value: String) -> [String]? {
-    let names = value.replacingOccurrences(of: "text edit", with: "textedit").replacingOccurrences(
-      of: " and ", with: ","
-    ).components(separatedBy: ",").map {
-      $0.trimmingCharacters(in: .whitespaces)
-    }
+    let names = value.replacingOccurrences(of: "google chrome", with: "chrome")
+      .replacingOccurrences(of: "visual studio code", with: "vs code")
+      .replacingOccurrences(of: ", and ", with: ",")
+      .replacingOccurrences(of: "text edit", with: "textedit").replacingOccurrences(
+        of: " and ", with: ","
+      ).components(separatedBy: ",").map {
+        $0.trimmingCharacters(in: .whitespaces)
+      }
     guard (1...5).contains(names.count), Set(names).count == names.count,
       names.allSatisfy({ apps[$0] != nil })
     else { return nil }
     return names
+  }
+  if key == "diagnostics" || key == "check permissions" { return .diagnostics }
+  if key.hasPrefix("switch to "), let names = targets(String(key.dropFirst(10))), names.count == 1 {
+    return .focus(names[0])
   }
   if key == "routines" { return .list }
   if ["left half", "right half", "maximize"].contains(key) { return .window(key) }
@@ -62,9 +104,14 @@ func plan(_ text: String, _ routines: [String: [String]]) -> Action {
   if key.hasPrefix("split "), let names = targets(String(key.dropFirst(6))), names.count == 2 {
     return .workspace("split", names)
   }
+  if key.hasPrefix("tile "), let names = targets(String(key.dropFirst(5))),
+    (2...4).contains(names.count)
+  {
+    return .workspace("tile", names)
+  }
   if key.hasPrefix("workspace ") {
     let name = String(key.dropFirst(10))
-    guard let names = routines[name], names.count == 2,
+    guard let names = routines[name], (2...4).contains(names.count),
       targets(names.joined(separator: ",")) == names
     else { return .invalid }
     return .workspace(name, names)
@@ -80,7 +127,7 @@ func plan(_ text: String, _ routines: [String: [String]]) -> Action {
   ].contains(key)
     || ["task ", "add task ", "new task ", "remember "].contains(where: { key.hasPrefix($0) })
   {
-    return .local(raw)
+    return .local(words)
   }
   return .invalid
 }

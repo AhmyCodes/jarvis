@@ -441,7 +441,7 @@ function App() {
             </button>
           ))}
         </nav>
-        <small>LOCAL · V0.8</small>
+        <small>LOCAL · V0.9</small>
       </aside>
       <main>
         <header>
@@ -693,6 +693,18 @@ function App() {
                     {d.phone.localVoice
                       ? "Local · up to 30s"
                       : "Local speech offline"}
+                  </small>
+                </div>
+                <div className="row">
+                  Last voice note{" "}
+                  <small>
+                    {d.phone.voice
+                      ? d.phone.voice.result +
+                        " · reply " +
+                        d.phone.voice.reply +
+                        " · " +
+                        date(d.phone.voice.at)
+                      : "None recorded since V0.9"}
                   </small>
                 </div>
                 <div className="row">

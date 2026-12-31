@@ -1,5 +1,18 @@
 import AppKit
 
+// Accessibility coordinates start at the top left. Use shared pixel boundaries.
+func tileRect(_ frame: CGRect, _ count: Int, _ index: Int) -> CGRect {
+  let left = count == 4 ? index % 2 == 0 : index == 0
+  let stacked = count == 4 || (count == 3 && !left)
+  let lower = stacked && index >= 2
+  let x = frame.minX + floor(frame.width / 2)
+  let y = frame.minY + floor(frame.height / 2)
+  return CGRect(
+    x: left ? frame.minX : x, y: lower ? y : frame.minY,
+    width: left ? x - frame.minX : frame.maxX - x,
+    height: !stacked ? frame.height : (lower ? frame.maxY - y : y - frame.minY))
+}
+
 @MainActor protocol Desktop: AnyObject {
   associatedtype Target
   var allowed: Bool { get }
@@ -20,13 +33,22 @@ import AppKit
   var done = false
   var running = false
   var cancelled = false
+  var expired = false
   var message = ""
   init(_ desktop: D, _ names: [String]) {
     self.desktop = desktop
     self.names = names
   }
   var preview: String {
-    "Open or reuse the focused windows on this display.\nLeft → \(names[0])     Right → \(names[1])\nRequires Accessibility. Already moved windows stay put if interrupted."
+    let labels =
+      names.count == 2
+      ? ["Left", "Right"]
+      : names.count == 3
+        ? ["Left", "Top right", "Bottom right"]
+        : ["Top left", "Top right", "Bottom left", "Bottom right"]
+    let slots = zip(labels, names).map { "\($0) → \($1)" }.joined(separator: "   ·   ")
+    return "Open or reuse focused windows on this display.\n" + slots
+      + "\nRequires Accessibility. Clear stops remaining moves."
   }
   func safe() -> Bool {
     if cancelled || Task.isCancelled {
@@ -43,10 +65,15 @@ import AppKit
     }
     for (i, target) in targets {
       if !desktop.valid(target, names[i]) {
+        expired = true
         message = "Target changed for \(names[i]). Preview again."
         return false
       }
-      if verified.contains(i) && !desktop.matches(target, i) {
+      if verified.contains(i)
+        && (desktop.fullScreen(target) != false || !desktop.matches(target, i))
+      {
+        expired = true
+        verified.remove(i)
         message = "Layout changed for \(names[i]). Preview again."
         return false
       }
@@ -54,7 +81,7 @@ import AppKit
     return true
   }
   func run() async {
-    guard !running, !done else { return }
+    guard !running, !done, !expired, (2...4).contains(names.count) else { return }
     running = true
     message = ""
     defer { running = false }
@@ -107,8 +134,9 @@ import AppKit
       }
       verified.insert(i)
     }
+    guard safe() else { return }
     done = true
-    message = "Verified both windows."
+    message = "Verified all \(names.count) windows."
   }
 }
 
@@ -121,7 +149,11 @@ import AppKit
   let panel: NSPanel
   let frame: CGRect
   let top: CGFloat
-  init(_ panel: NSPanel, _ screen: NSScreen) {
+  let count: Int
+  let single: CGRect?
+  init(_ panel: NSPanel, _ screen: NSScreen, count: Int = 2, single: CGRect? = nil) {
+    self.count = count
+    self.single = single
     self.panel = panel
     frame = screen.visibleFrame
     top = NSScreen.screens.first!.frame.maxY
@@ -169,9 +201,11 @@ import AppKit
     return true
   }
   func rect(_ side: Int) -> CGRect {
-    CGRect(
-      x: side == 0 ? frame.minX : frame.midX, y: top - frame.maxY,
-      width: frame.width / 2, height: frame.height)
+    single
+      ?? tileRect(
+        CGRect(
+          x: frame.minX, y: top - frame.maxY,
+          width: frame.width, height: frame.height), count, side)
   }
   private func geometry(_ t: Target) -> CGRect? {
     guard let window = t.window else { return nil }
@@ -205,7 +239,9 @@ import AppKit
   func fullScreen(_ t: Target) -> Bool? {
     guard let w = t.window else { return nil }
     var value: CFTypeRef?
-    guard AXUIElementCopyAttributeValue(w, "AXFullScreen" as CFString, &value) == .success else { return nil }
+    guard AXUIElementCopyAttributeValue(w, "AXFullScreen" as CFString, &value) == .success else {
+      return nil
+    }
     return value as? Bool
   }
   func place(_ t: Target, _ side: Int, resizeOnly: Bool) -> Bool {
@@ -223,7 +259,8 @@ import AppKit
     var size = rect(side).size
     var point = rect(side).origin
     func ready() -> Bool {
-      guard focused, allowed, fullScreen(t) == false, !t.app.isTerminated, let now = current(t) else {
+      guard focused, allowed, fullScreen(t) == false, !t.app.isTerminated, let now = current(t)
+      else {
         return false
       }
       return CFEqual(w, now)

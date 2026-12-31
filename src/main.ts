@@ -136,6 +136,7 @@ function phoneState(db: DatabaseSync, configured: boolean) {
     state,
     lastPoll: configured ? lastPoll : 0,
     reply: configured ? lastReply : undefined,
+    voice: configured ? get("telegramVoice") : undefined,
     notifications: configured && env.TELEGRAM_NOTIFICATIONS === "yes",
   };
 }
@@ -404,6 +405,15 @@ async function main() {
         phone.reply.state,
         new Date(phone.reply.at).toISOString(),
       );
+    if (phone.voice)
+      console.log(
+        "Voice receipt",
+        phone.voice.result,
+        "· reply",
+        phone.voice.reply,
+        new Date(phone.voice.at).toISOString(),
+      );
+    else console.log("No voice receipt recorded since V0.9");
     console.log("Local voice files", speechReady() ? "ready" : "missing");
     const voice = d
       .prepare(

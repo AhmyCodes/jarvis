@@ -59,6 +59,39 @@ export async function phoneText(j: Jarvis, text: string) {
     }
     return "No recent save here. Ask for your inbox or saved memories.";
   }
+  if (
+    /^(?:correct|change|update) (?:that|it|memory|my preference)\b/i.test(q)
+  ) {
+    const match = q.match(/^correct memory #?(\d+) from (.+?) to (.+)$/i);
+    const hint =
+      "Nothing changed. Use “Correct memory 3 from old words to new words” with the exact saved text.";
+    if (!match || match[3].length > 1995 || / to /i.test(match[3])) return hint;
+    const prior = s
+      .memory()
+      .find(
+        (x) =>
+          x.id === Number(match[1]) &&
+          x.source === "telegram" &&
+          x.category === "preference" &&
+          x.content === match[2],
+      );
+    if (!prior || prior.content === match[3]) return hint;
+    s.db.exec("begin immediate");
+    let id: number;
+    try {
+      s.run("update memory set expires=? where rowid=?", Date.now(), prior.id);
+      id = Number(
+        s.remember(match[3], "preference", "telegram", prior.expires),
+      );
+      s.db.exec("commit");
+    } catch (error) {
+      s.db.exec("rollback");
+      throw error;
+    }
+    j.history.clear();
+    j.lastPhoneSave = { kind: "memory", id, at: Date.now() };
+    return "Updated memory #" + id + ". Previous version expired.";
+  }
   const recall = q.match(
     /^(?:what do you (?:remember|know)|what have you saved|show (?:me )?my (?:memories|preferences)|what are my preferences|what do i prefer|recall|memory)(?: (?:about )?(.+))?$/i,
   );

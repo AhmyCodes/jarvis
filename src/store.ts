@@ -74,7 +74,7 @@ export class Store {
  delete from main.usage;
  insert into main.usage select * from live.usage;
  insert or ignore into main.seen select * from live.seen;
- insert or replace into main.kv select * from live.kv where k in ('offset','settings','telegramLastReply') or k glob 'offset:*';
+ insert or replace into main.kv select * from live.kv where k in ('offset','settings','telegramLastReply','telegramVoice') or k glob 'offset:*';
  commit;`);
   }
   run(q: string, ...p: (string | number | null)[]) {
