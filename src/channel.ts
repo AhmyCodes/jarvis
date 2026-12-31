@@ -76,12 +76,23 @@ export class Telegram {
   async call(method: string, params: object) {
     return telegramCall(this.token, method, params);
   }
-  send(text: string) {
-    return this.call("sendMessage", {
+  async send(text: string) {
+    if (!/^[1-9]\d+$/.test(this.owner))
+      throw new Fault("Missing private owner");
+    const sent = await this.call("sendMessage", {
       chat_id: this.owner,
-      text: text.slice(0, 4000),
+      text:
+        text.length > 4000
+          ? text.slice(0, 3940).replace(/[\uD800-\uDBFF]$/, "") +
+            "\n… Truncated. Check the Mac dashboard."
+          : text,
       link_preview_options: { is_disabled: true },
     });
+    if (
+      String(sent?.chat?.id) !== this.owner ||
+      !Number.isSafeInteger(sent?.message_id)
+    )
+      throw new Fault("Unverified reply receipt");
   }
   async audio(id: string) {
     const signal = AbortSignal.any([
@@ -90,7 +101,9 @@ export class Telegram {
     ]);
     const f = await this.call("getFile", { file_id: id });
     if (
-      !/^voice\/[\w.-]+$/.test(f.file_path) ||
+      !/^voice\/[\w-]+\.[\w-]+$/.test(f.file_path) ||
+      !Number.isSafeInteger(f.file_size) ||
+      f.file_size <= 0 ||
       f.file_size > this.j.s.cfg.bytes
     )
       throw new Fault("Invalid voice file");
@@ -109,17 +122,23 @@ export class Telegram {
     return Buffer.concat(chunks);
   }
   async receive(u: any) {
-    const m = u.message,
+    const m = u?.message,
       j = this.j,
       s = j.s;
     if (
       !/^[1-9]\d+$/.test(this.owner) ||
       m?.chat?.type !== "private" ||
-      String(m.from?.id) !== this.owner ||
+      !Number.isSafeInteger(m.from?.id) ||
+      !Number.isSafeInteger(m.chat.id) ||
+      String(m.from.id) !== this.owner ||
       String(m.chat.id) !== this.owner ||
       m.from.is_bot ||
       m.forward_origin ||
+      m.forward_date ||
+      m.sender_chat ||
+      m.business_connection_id ||
       m.via_bot ||
+      (m.date !== undefined && !recent(m.date)) ||
       u.update_id < this.firstOffset ||
       !Number.isSafeInteger(u.update_id)
     )
@@ -129,13 +148,13 @@ export class Telegram {
     )
       return;
     try {
-      let q = m.text;
+      let q = typeof m.text === "string" ? m.text.trim() : "";
       if (s.paused && !/^\/?(status|resume)$/i.test(q || "")) return "Paused";
       if (typeof q === "string" && /^\/pair\b/i.test(q))
         return "Already paired. Try /status.";
       if (typeof q === "string" && /^\/(start|help)$/i.test(q))
         return (
-          "Jarvis online · /status · /brief · /tasks · /capture followed by a task · /remember a preference · /memory topic · /new clears recent chat · /cost · /pause. " +
+          "Jarvis online\n/status · /brief · /tasks · /inbox\n/capture followed by a task, or dictate “Jarvis, capture check the schedule” using your keyboard.\n/project · /remember a preference · /memory topic\n/new clears recent chat · /cost · /pause · /resume\n" +
           (j.model
             ? "Conversation enabled."
             : "AI disconnected. Use keyboard dictation to send text commands.")
@@ -146,16 +165,35 @@ export class Telegram {
           return "Voice transcription disconnected. Dictate text with your keyboard.";
         if (s.paused) return "Paused";
         if (!(
+          Number.isSafeInteger(v.duration) &&
+          Number.isSafeInteger(v.file_size) &&
+          typeof v.file_id === "string" &&
+          v.file_id.length > 0 &&
           v.duration > 0 &&
           v.duration <= s.cfg.seconds &&
           v.file_size > 0 &&
           v.file_size <= s.cfg.bytes
         ))
           return "Voice limit exceeded";
-        q = await j.paid(await this.audio(v.file_id), v.duration);
+        const transcript = (
+          await j.paid(await this.audio(v.file_id), v.duration)
+        ).trim();
+        if (s.paused) return "Paused";
+        if (!transcript) return "No words recognized. Try keyboard dictation.";
+        if (
+          /^\/?(?:status|brief|briefing|where are we|tasks|my tasks|cost)[?.!]?$/i.test(
+            transcript,
+          )
+        )
+          return j.ask(transcript.replace(/[?.!]$/, ""), "telegram");
+        return (
+          "Review this transcript and send it as text to continue. No action taken.\n" +
+          transcript
+        );
       }
       // An explicit capture is inert, even when the words look like another command.
-      if (typeof q === "string" && /^\s*\/capture\b/i.test(q)) {
+      q = q.replace(/^(?:jarvis[, ]+)?capture\b/i, "/capture");
+      if (/^\/capture\b/i.test(q)) {
         const match = q.trim().match(/^\/capture[ \t]+([^\r\n\0]{1,1995})$/i);
         if (!match)
           return "Invalid capture. Use /capture followed by one line.";
@@ -166,34 +204,63 @@ export class Telegram {
       return safe(e);
     }
   }
+  async pollOnce() {
+    const s = this.j.s;
+    let offset = Math.max(
+      s.get(this.offsetKey, this.firstOffset),
+      this.firstOffset,
+    );
+    const batch = await this.call("getUpdates", {
+      timeout: 25,
+      offset,
+      allowed_updates: ["message"],
+    });
+    if (!Array.isArray(batch)) throw new Fault("Invalid Telegram response");
+    s.set("telegram", "Connected");
+    s.set("telegramLastPollAt", Date.now());
+    for (const u of batch) {
+      if (
+        !Number.isSafeInteger(u?.update_id) ||
+        u.update_id < offset ||
+        u.update_id === Number.MAX_SAFE_INTEGER
+      )
+        continue;
+      // A real Telegram message has a server timestamp. Skip old queued
+      // requests after sleep, without echoing private data into a stale chat.
+      const reply =
+        recent(u.message?.date) && u.message?.from?.is_bot === false
+          ? await this.receive(u)
+          : undefined;
+      offset = u.update_id + 1;
+      s.set(this.offsetKey, offset);
+      if (!reply) continue;
+      // Persist uncertainty before sending. Never replay a write or a reply
+      // after a crash that may have happened after Telegram accepted it.
+      const at = Date.now();
+      s.set("telegramLastReply", { at, state: "unknown" });
+      try {
+        await this.send(reply);
+        s.set("telegramLastReply", { at: Date.now(), state: "accepted" });
+      } catch (error) {
+        const rejected = error instanceof NotDelivered;
+        if (rejected)
+          s.set("telegramLastReply", { at: Date.now(), state: "rejected" });
+        s.log(
+          "telegram",
+          "reply",
+          "failed",
+          at,
+          0,
+          rejected ? "Rate limited" : "Delivery unknown",
+        );
+      }
+    }
+  }
   async poll() {
     let delay = 1000;
     for (;;) {
       try {
-        const batch = await this.call("getUpdates", {
-          timeout: 25,
-          offset: this.j.s.get(this.offsetKey, this.firstOffset),
-          allowed_updates: ["message"],
-        });
-        this.j.s.set("telegram", "Connected");
-        for (const u of batch) {
-          const reply = await this.receive(u);
-          this.j.s.set(this.offsetKey, u.update_id + 1);
-          if (reply) {
-            try {
-              await this.send(reply);
-            } catch {
-              this.j.s.log(
-                "telegram",
-                "reply",
-                "failed",
-                Date.now(),
-                0,
-                "Delivery unknown",
-              );
-            }
-          }
-        }
+        await this.pollOnce();
         delay = 1000;
       } catch (e) {
         this.j.s.set("telegram", safe(e));
@@ -202,4 +269,9 @@ export class Telegram {
       }
     }
   }
+}
+
+function recent(seconds: number) {
+  const age = Math.floor(Date.now() / 1000) - seconds;
+  return Number.isSafeInteger(seconds) && age >= -60 && age <= 15 * 60;
 }

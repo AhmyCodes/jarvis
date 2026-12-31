@@ -7,6 +7,9 @@ import Foundation
     var stale = false
     var clamp = false
     var attempts = [Int]()
+    var atDestination = true
+    var afterPlace: (() -> Void)?
+    func positioned(_ target: String, _ side: Int) -> Bool { atDestination }
     var supported = false
     var afterOpen: (() -> Void)?
     var opened = [String]()
@@ -25,6 +28,7 @@ import Foundation
       if clamp { precondition(resizeOnly == attempts.contains(side)) }
       if interrupted { focused = false }
       attempts.append(side)
+      afterPlace?()
       if clamp && attempts.filter({ $0 == side }).count == 1 { return true }
       if side == 0 || supported { placed.append(side) }
       return true  // A successful API return alone proves nothing.
@@ -41,6 +45,26 @@ import Foundation
   let split = Layout(clamped, ["notes", "calendar"])
   await split.run()
   precondition(split.done && clamped.attempts == [0, 0, 1, 1] && clamped.opened.count == 2)
+  let moved = Fake()
+  moved.clamp = true
+  moved.afterPlace = { [weak moved] in moved?.atDestination = false }
+  let displaced = Layout(moved, ["notes", "calendar"])
+  await displaced.run()
+  precondition(moved.attempts == [0] && !displaced.done && displaced.message.contains("position"))
+  for change in ["permission", "target", "full screen"] {
+    let changed = Fake()
+    changed.clamp = true
+    changed.afterPlace = { [weak changed] in
+      switch change {
+      case "permission": changed?.allowed = false
+      case "target": changed?.stale = true
+      default: changed?.full = true
+      }
+    }
+    let paused = Layout(changed, ["notes", "calendar"])
+    await paused.run()
+    precondition(changed.attempts == [0] && changed.opened == ["notes"] && !paused.done)
+  }
   let blocked = Fake()
   blocked.full = true
   let limited = Layout(blocked, ["notes", "calendar"])

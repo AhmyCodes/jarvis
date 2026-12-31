@@ -58,3 +58,13 @@ A resize before a move can be clamped. Read the geometry again and allow one siz
 Use a short-lived local challenge and require matching numeric private sender and chat IDs. Store the credential bundle in Keychain. Leave proactive notifications disabled by default. A verified chat grants access to assistant commands, not a desktop session. Pairing authenticates an account and cannot distinguish a stolen session.
 
 Keep up to five short model exchanges per channel in RAM. Exclude them after 30 minutes of inactivity. Clear with /new, pause or restart. Explicit preferences and tasks persist separately. /chat bypasses command dispatch. Model text never becomes a command. See [OpenAI conversation state](https://developers.openai.com/api/docs/guides/conversation-state) for manual context management.
+
+## ADR 15 · Verify phone delivery and keep scopes separate
+
+Accept a five-minute challenge sent directly from one private Telegram account via a local QR start link or a typed pairing command. Multiple distinct updates from that account may carry the same challenge. Reject a competing account, repeated update ID or saturated backlog. The QR contains the temporary challenge, never the bot credential.
+
+Drop stale messages older than 15 minutes and skip untrusted senders. Record acceptance only after checking the returned chat and message ID. Advance the cursor before reply delivery and record uncertainty instead of retrying an ambiguous send. A poll timestamp proves reachability only. Phone delivery needs confirmation on the receiving device. Keyboard dictation is sent as text. An optional cloud voice transcript can auto-dispatch only a small read-only list.
+
+## ADR 16 · Keep project proposals synthetic and retries bounded
+
+The demo uses exact revision, file, test and budget labels. A local transaction ties replay protection to its dashboard preview. A phone request cannot replace an existing owner decision. The Mac separately checks both position and size before a corrective resize. If it cannot verify the expected position, stop for review.

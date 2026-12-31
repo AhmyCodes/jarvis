@@ -903,3 +903,123 @@ test("paired bot drops pre-pair, forwarded and paused data requests", async () =
   assert.equal(await send(21, { text: "/tasks" }), "Paused");
   assert.equal(t.j.s.tasks().length, 0);
 });
+
+test("phone inbox shows active manual items without creating or scheduling work", async () => {
+  const j = make();
+  j.s.add("scheduled item", "review", "30");
+  const closed = j.s.add("finished item");
+  await j.ask("/complete " + closed);
+  localCommand(j, "task call the workshop");
+  const answer = await j.ask("/inbox", "telegram");
+  assert.match(answer, /call the workshop/);
+  assert.doesNotMatch(answer, /finished item|scheduled item/);
+  assert.equal(j.s.tasks().length, 3);
+  assert.equal(j.s.totals().today, 0);
+  j.pause(true);
+  assert.equal(await j.ask("/inbox"), "Paused");
+});
+
+test("phone simulation persists its replay guard without replacing owner proposals", async () => {
+  const t = bot();
+  const request = "/project demo r1 phone1";
+  const send = (id: number) =>
+    t.receive({
+      update_id: id,
+      message: {
+        chat: update.message.chat,
+        from: update.message.from,
+        text: request,
+      },
+    });
+  t.j.s.set("proposal", "Existing decision");
+  assert.match((await send(90))!, /Simulation/);
+  assert.match((await send(91))!, /already/);
+  assert.match(await t.j.ask("/project demo r1 phone1"), /already/);
+  assert.equal(t.j.s.get("proposal", ""), "Existing decision");
+  assert.match(t.j.s.get("projectPreview", ""), /Simulation/);
+  assert.equal(t.j.s.tasks().length, 0);
+  assert.equal(t.j.s.totals().today, 0);
+});
+
+test("QR start pairs one private sender and refuses unrelated starts and mixed claims", () => {
+  const packet = (text: string, id = 12) => ({
+    update_id: id,
+    message: {
+      date: 100,
+      text,
+      from: { id, is_bot: false },
+      chat: { id, type: "private" },
+    },
+  });
+  const match = packet("/start demo");
+  assert.deepEqual(
+    pairedOwner([packet("/start", 11), match], "demo", 100, 102),
+    { owner: "12", offset: 13 },
+  );
+  assert.throws(() => pairedOwner([packet("/start")], "demo", 100, 102));
+  assert.throws(() =>
+    pairedOwner([match, packet("/pair demo", 13)], "demo", 100, 102),
+  );
+  assert.throws(() =>
+    pairedOwner([packet("/start demo two")], "demo", 100, 102),
+  );
+});
+
+test("project preview and replay key roll back together across restart", async () => {
+  const dir = mkdtempSync(tmpdir() + "/jarvis-preview-");
+  const path = dir + "/test";
+  let s = new Store(path);
+  try {
+    let j = new Jarvis(s, async () => []);
+    const request = "/project demo r1 retry";
+    s.db.exec(
+      "create trigger failPreview before insert on kv when new.k='projectPreview' begin select raise(abort,'synthetic interruption'); end",
+    );
+    await assert.rejects(j.ask(request, "telegram"), /synthetic interruption/);
+    s.db.exec("drop trigger failPreview");
+    assert.match(await j.ask(request, "telegram"), /No files changed/);
+    s.db.close();
+    s = new Store(path);
+    j = new Jarvis(s, async () => []);
+    assert.match(await j.ask(request), /already/);
+    assert.match(s.get("projectPreview", ""), /demo · r1 · retry/);
+    j.pause(true);
+    assert.equal(await j.ask("/project demo r1 next"), "Paused");
+    j.pause(false);
+    assert.match(await j.ask("/project demo r1 next"), /No files changed/);
+  } finally {
+    s.db.close();
+    rmSync(dir, { recursive: true });
+  }
+});
+
+test("distinct resend attempts from the same private account pair only once", () => {
+  const msg = (id: number, text: string) => ({
+    update_id: id,
+    message: {
+      date: 100,
+      text,
+      from: { id: 12, is_bot: false },
+      chat: { id: 12, type: "private" },
+    },
+  });
+  assert.deepEqual(
+    pairedOwner(
+      [msg(1, "/start demo"), msg(2, "/pair demo")],
+      "demo",
+      100,
+      102,
+    ),
+    { owner: "12", offset: 3 },
+  );
+  assert.throws(
+    () =>
+      pairedOwner(
+        [msg(1, "/start demo"), msg(1, "/start demo")],
+        "demo",
+        100,
+        102,
+      ),
+    /Duplicate/,
+  );
+});

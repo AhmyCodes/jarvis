@@ -115,6 +115,29 @@ function settings(o: Settings) {
   new Intl.DateTimeFormat("en", { timeZone: o.zone });
   return o;
 }
+function phoneState(db: DatabaseSync, configured: boolean) {
+  function get(k: string) {
+    const row = db.prepare("select v from kv where k=?").get(k);
+    return row ? JSON.parse(String(row.v)) : undefined;
+  }
+  const lastPoll = Number(get("telegramLastPollAt") || 0);
+  const lastReply = get("telegramLastReply");
+  const state = !configured
+    ? "Disconnected"
+    : get("telegram") === "Connecting"
+      ? "Connecting"
+      : get("telegram") !== "Connected"
+        ? "Poll failed"
+        : Date.now() - lastPoll > 75000
+          ? "Poll overdue"
+          : "Connected";
+  return {
+    state,
+    lastPoll: configured ? lastPoll : 0,
+    reply: configured ? lastReply : undefined,
+    notifications: configured && env.TELEGRAM_NOTIFICATIONS === "yes",
+  };
+}
 function serve() {
   const admin = token(),
     sessions = new Map<string, number>();
@@ -214,6 +237,8 @@ function serve() {
       if (action === "state")
         return send({
           paused: s.paused,
+          phone: phoneState(s.db, !!tg),
+          projectPreview: s.get("projectPreview", ""),
           brief: j.brief(),
           tasks: s.tasks().map((t) => {
             if (t.context !== "outcome") return t;
@@ -236,7 +261,7 @@ function serve() {
                 k,
                 k === "Telegram"
                   ? tg
-                    ? s.get("telegram", "Connecting")
+                    ? phoneState(s.db, true).state
                     : "Disconnected"
                   : k === "OpenAI"
                     ? j.model
@@ -362,10 +387,22 @@ async function main() {
   }
   if (cmd === "phone-status") {
     const d = new DatabaseSync(db, { readOnly: true });
-    const state = d.prepare("select v from kv where k='telegram'").get();
+    secrets();
+    const phone = phoneState(d, Boolean(env.TELEGRAM_TOKEN && env.OWNER_ID));
     console.log(
-      state?.v === '"Connected"' ? "Last poll connected" : "No confirmed poll",
+      (await online()) || "Service offline",
+      "· Telegram",
+      phone.state,
     );
+    if (phone.lastPoll)
+      console.log("Last poll", new Date(phone.lastPoll).toISOString());
+    if (phone.reply)
+      console.log(
+        "Last reply",
+        phone.reply.state,
+        new Date(phone.reply.at).toISOString(),
+      );
+    console.log("Proactive notifications", phone.notifications ? "on" : "off");
     d.close();
     return;
   }

@@ -25,13 +25,18 @@ export function pairedOwner(
       Number.isSafeInteger(m.date) &&
       m.date >= start - 5 &&
       m.date <= now + 5 &&
-      m.text === "/pair " + challenge
+      typeof m.text === "string" &&
+      ["/pair " + challenge, "/start " + challenge].includes(m.text.trim())
     );
   });
-  if (matches.length !== 1 || batch.length >= 100)
-    throw new Fault(
-      "Need one fresh private pairing message and a new dedicated bot",
-    );
+  if (!matches.length && batch.length < 100)
+    throw new Fault("No matching private message");
+  if (batch.length >= 100)
+    throw new Fault("Too many pending updates. Use a fresh dedicated bot.");
+  if (new Set(matches.map((u) => u.message.from.id)).size !== 1)
+    throw new Fault("Multiple accounts tried to pair. Cancelled for safety.");
+  if (new Set(matches.map((u) => u.update_id)).size !== matches.length)
+    throw new Fault("Duplicate update in pairing response");
   return {
     owner: String(matches[0].message.from.id),
     offset: Math.max(...batch.map((u) => u.update_id)) + 1,
@@ -40,7 +45,7 @@ export function pairedOwner(
 
 function dialog(...args: string[]) {
   try {
-    const input = args[0] === "pair" ? args.pop() + "\n" : "";
+    const input = args[0] !== "telegram" ? args.pop() + "\n" : "";
     return execFileSync(".runtime/jarvis-pair", args, {
       input,
       encoding: "utf8",
@@ -87,11 +92,34 @@ export async function pairTelegram() {
   const challenge = randomBytes(8).toString("hex");
   const seconds = () => Math.floor(Date.now() / 1000);
   const start = seconds();
-  dialog("pair", me.username, challenge);
-  const batch = await telegramCall(token, "getUpdates", {
-    timeout: 3,
-    limit: 100,
-  });
-  const { owner, offset } = pairedOwner(batch, challenge, start, seconds());
-  save("TELEGRAM_PAIR", token + ":" + owner + ":" + offset);
+  for (let attempt = 0; attempt < 3; attempt++) {
+    dialog(attempt ? "retry" : "pair", me.username, challenge);
+    for (let poll = 0; poll < 4; poll++) {
+      const batch = await telegramCall(token, "getUpdates", {
+        timeout: 2,
+        limit: 100,
+        allowed_updates: ["message"],
+      });
+      try {
+        const { owner, offset } = pairedOwner(
+          batch,
+          challenge,
+          start,
+          seconds(),
+        );
+        save("TELEGRAM_PAIR", token + ":" + owner + ":" + offset);
+        return;
+      } catch (error) {
+        if (!(
+          error instanceof Fault &&
+          error.message === "No matching private message"
+        ))
+          throw error;
+        if (poll < 3) await new Promise((resolve) => setTimeout(resolve, 1000));
+      }
+    }
+  }
+  throw new Fault(
+    "No pairing message received. Check the bot name and try again.",
+  );
 }

@@ -8,6 +8,8 @@ Jarvis is a local personal assistant for following a commitment through to a res
 
 [Create a private Telegram bot and pair it on your Mac](docs/PHONE.md). Run `npm run pair` from the project root. Enter the bot token only in the secure local dialog. The default is direct replies only. Use keyboard dictation for text commands. No AI key required for commands. Free-form AI replies and voice-note transcription require separate provider setup.
 
+From your phone, dictate **Jarvis, capture review the workspace test** with the keyboard microphone. Send `/inbox` for open manual tasks. Check **Connections** on the Mac for last poll and reply status. Try `/project demo r1 p1` for a zero-cost, simulation-only preview. [How Jarvis handles a request](docs/learning/16-phone-to-proposal.md).
+
 Workspace now attempts one corrective resize and explains full-screen stops. [How to use the panel](docs/COMPANION.md).
 
 ## Dictate and arrange a workspace

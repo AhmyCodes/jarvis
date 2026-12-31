@@ -7,6 +7,7 @@ import AppKit
   func open(_ name: String) async -> Target?
   func valid(_ target: Target, _ name: String) -> Bool
   func matches(_ target: Target, _ side: Int) -> Bool
+  func positioned(_ target: Target, _ side: Int) -> Bool
   func fullScreen(_ target: Target) -> Bool
   func place(_ target: Target, _ side: Int, resizeOnly: Bool) -> Bool
 }
@@ -74,6 +75,11 @@ import AppKit
           return
         }
         if desktop.matches(target, i) { break }
+        // A corrective resize is safe only when the original move can be verified.
+        if correction && !desktop.positioned(target, i) {
+          message = "Could not verify the position of \(names[i]). Check the window and retry."
+          return
+        }
         guard safe() else { return }
         guard desktop.place(target, i, resizeOnly: correction) else {
           message = "Cannot move \(names[i]). Check window and Accessibility."
@@ -154,8 +160,8 @@ import AppKit
       x: side == 0 ? frame.minX : frame.midX, y: top - frame.maxY,
       width: frame.width / 2, height: frame.height)
   }
-  func matches(_ t: Target, _ side: Int) -> Bool {
-    guard let window = t.window else { return false }
+  private func geometry(_ t: Target) -> CGRect? {
+    guard let window = t.window else { return nil }
     func read(_ key: String) -> AXValue? {
       var value: CFTypeRef?
       guard AXUIElementCopyAttributeValue(window, key as CFString, &value) == .success,
@@ -165,12 +171,23 @@ import AppKit
     }
     var p = CGPoint.zero
     var s = CGSize.zero
-    let r = rect(side)
     guard let pos = read(kAXPositionAttribute), let size = read(kAXSizeAttribute),
       AXValueGetValue(pos, .cgPoint, &p), AXValueGetValue(size, .cgSize, &s)
-    else { return false }
-    return abs(p.x - r.minX) <= 2 && abs(p.y - r.minY) <= 2 && abs(s.width - r.width) <= 2
-      && abs(s.height - r.height) <= 2
+    else { return nil }
+    return CGRect(origin: p, size: s)
+  }
+  private func aligned(_ actual: CGRect, _ expected: CGRect) -> Bool {
+    abs(actual.minX - expected.minX) <= 2 && abs(actual.minY - expected.minY) <= 2
+  }
+  func positioned(_ t: Target, _ side: Int) -> Bool {
+    guard let actual = geometry(t) else { return false }
+    return aligned(actual, rect(side))
+  }
+  func matches(_ t: Target, _ side: Int) -> Bool {
+    guard let actual = geometry(t) else { return false }
+    let expected = rect(side)
+    return aligned(actual, expected) && abs(actual.width - expected.width) <= 2
+      && abs(actual.height - expected.height) <= 2
   }
   func fullScreen(_ t: Target) -> Bool {
     guard let w = t.window else { return false }
@@ -198,7 +215,7 @@ import AppKit
       }
       return CFEqual(w, now)
     }
-    return ready()
+    return (!resizeOnly || positioned(t, side)) && ready()
       && AXUIElementSetAttributeValue(
         w, kAXSizeAttribute as CFString, AXValueCreate(.cgSize, &size)!) == .success
       && (resizeOnly

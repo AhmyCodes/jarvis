@@ -4,7 +4,7 @@
 Browser → loopback session ─┐
 Terminal → admin bearer ────┼→ Jarvis.ask → explicit local commands → Store
 Telegram → private ID → seen┘       └→ paid → reservation → provider
-                    └→ voice → paid → transcript → ask
+                    └→ voice → paid → transcript → read-only phrase or review
 15 s timer → tick → due row → read adapter → snapshot → briefing / notice
 ```
 

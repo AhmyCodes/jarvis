@@ -1,3 +1,4 @@
+import { projectProposal } from "./project.ts";
 import { deliverReviews } from "./outbox.ts";
 import { plan, compare } from "./appointments.ts";
 import { outcome, review } from "./outcomes.ts";
@@ -310,6 +311,49 @@ export class Jarvis {
       s = this.s,
       q = raw.trim().replace(/^\//, ""),
       cmd = q.toLowerCase();
+    if (/^\/project\b/i.test(raw.trim())) {
+      if (s.paused) return "Paused";
+      // Claim the ID and save the preview together. A crash cannot split them.
+      s.db.exec("begin immediate");
+      try {
+        let accepted = false;
+        const result = projectProposal(raw, (key) => {
+          accepted = Boolean(
+            s.run("insert or ignore into seen values(?)", key).changes,
+          );
+          return accepted;
+        });
+        if (accepted && result) s.set("projectPreview", result);
+        s.db.exec("commit");
+        return result ?? "Rejected. Try /project.";
+      } catch (error) {
+        s.db.exec("rollback");
+        throw error;
+      }
+    }
+    if (
+      /^(inbox|show (?:my )?inbox|what(?:’s|'s| is) in my inbox)[?.!]?$/i.test(
+        q,
+      )
+    ) {
+      if (s.paused) return "Paused";
+      const items = s
+        .tasks()
+        .filter(
+          (t) => t.status === "active" && !t.schedule && t.context === "review",
+        );
+      if (!items.length)
+        return "No open manual tasks. Try /capture followed by a task.";
+      return [
+        "Manual inbox · " + items.length + " open",
+        ...items
+          .slice(0, 10)
+          .map((t) => "#" + t.id + " · " + t.objective.slice(0, 240)),
+        items.length > 10
+          ? "Showing the newest 10. Open Tasks for the full list."
+          : "When done, send /complete followed by the task number.",
+      ].join("\n");
+    }
     if (cmd === "new") {
       this.history.delete(origin);
       return "Recent chat cleared here. Saved memories and tasks remain.";

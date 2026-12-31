@@ -434,12 +434,14 @@ function App() {
                 find("");
               }}
             >
-              <span>{["⊞", "☷", "◇", "⌁", "∿", "⚙"][i]}</span>
+              <span aria-hidden="true">
+                {["⊞", "☷", "◇", "⌁", "∿", "⚙"][i]}
+              </span>
               {x}
             </button>
           ))}
         </nav>
-        <small>LOCAL · V0.5</small>
+        <small>LOCAL · V0.7</small>
       </aside>
       <main>
         <header>
@@ -463,7 +465,11 @@ function App() {
             aria-label="Ask Jarvis"
             value={q}
             onChange={(e) => type(e.target.value)}
-            placeholder="Ask Jarvis or assign a task…"
+            placeholder={
+              d.connections.OpenAI === "Disconnected"
+                ? "Try /inbox, /brief or /memory travel…"
+                : "Ask Jarvis or assign a task…"
+            }
           />
           <button disabled={busy}>{busy ? "…" : "Send ↑"}</button>
         </form>
@@ -471,6 +477,12 @@ function App() {
           <article className="reply">
             <button onClick={() => say("")}>×</button>
             {lines(answer)}
+          </article>
+        )}
+        {d.projectPreview && (page === 0 || page === 3) && (
+          <article>
+            <h2>Latest project simulation</h2>
+            <div className="brief">{d.projectPreview}</div>
           </article>
         )}
         {page === 0 && (
@@ -657,13 +669,84 @@ function App() {
           </article>
         )}
         {page === 3 && (
-          <article>
-            {connections}
-            <p>
-              Manage personal credentials locally. See docs/SETUP.md. Use Tasks
-              to run a fresh check.
-            </p>
-          </article>
+          <section>
+            <div>
+              <article>
+                <h2>iPhone · Telegram</h2>
+                <div className="row">
+                  Private chat <strong>{d.phone.state}</strong>
+                </div>
+                <div className="row">
+                  Last successful poll <small>{date(d.phone.lastPoll)}</small>
+                </div>
+                <div className="row">
+                  Last reply{" "}
+                  <small>
+                    {d.phone.reply
+                      ? d.phone.reply.state + " · " + date(d.phone.reply.at)
+                      : "None recorded"}
+                  </small>
+                </div>
+                <div className="row">
+                  Proactive messages{" "}
+                  <small>{d.phone.notifications ? "On" : "Off"}</small>
+                </div>
+                <p>
+                  {d.phone.state === "Disconnected" ? (
+                    <>
+                      Use <code>npm run pair</code> in the project. Enter the
+                      token only in the secure Mac dialog. Restart the service
+                      after verification.
+                    </>
+                  ) : (
+                    <>
+                      Send <code>/status</code> in your private bot chat. An
+                      accepted reply means Telegram received it. Check the phone
+                      to confirm delivery.
+                    </>
+                  )}
+                </p>
+                <button onClick={() => refresh()}>Refresh status</button>
+              </article>
+              <article>
+                <h2>What Jarvis can do</h2>
+                <p>
+                  Use keyboard dictation to send “Jarvis, capture check the
+                  schedule”. Review manual tasks here or send{" "}
+                  <code>/inbox</code>.
+                </p>
+                <button
+                  onClick={() => act("ask", "/inbox")}
+                  disabled={busy || d.paused}
+                >
+                  Show manual inbox
+                </button>
+                <p>
+                  Enter <code>/project demo r1 p1</code> for a simulation. Each
+                  ID works once. No files change.
+                </p>
+                <small>
+                  Telegram carries your messages. Desktop actions require a
+                  separate decision on the Mac.
+                </small>
+              </article>
+            </div>
+            <div>
+              <article>
+                <h2>Connections</h2>
+                {connections}
+                <p>
+                  Manage credentials on this Mac. Open Tasks for individual
+                  checks.
+                </p>
+                <small>
+                  {d.connections.OpenAI === "Disconnected"
+                    ? "AI is disconnected. Text commands work without paid inference."
+                    : "AI is configured. Check limits in Settings before use."}
+                </small>
+              </article>
+            </div>
+          </section>
         )}
         {page === 4 && (
           <>
