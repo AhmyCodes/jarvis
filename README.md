@@ -4,6 +4,32 @@
 
 Jarvis is a local personal assistant for following a commitment through to a result. It keeps the original request, the available offers, what’s missing and the next decision together. [Read the vision](VISION.md) · [Build plan](docs/ROADMAP.md) · [Sprint handoff](docs/STATUS.md)
 
+## What I’m building
+
+Say a shop offers me a 10 a.m. appointment. I can only drop the car off after 3, and I need it back the same day. A week later, I want to ask “Where are we?” and get a useful answer.
+
+> The shop offered 10 a.m. You can drop off after 3. Same-day pickup is still unconfirmed. Ask whether they can do both before you agree.
+
+That’s an example using a saved offer. The shop hasn’t been contacted and nothing is booked. The part I want Jarvis to remember is why the offer didn’t work and which question is still open.
+
+### How the pieces fit
+
+| Piece | What it does |
+| --- | --- |
+| Telegram, Mac panel and dashboard | Give me different ways to ask a question, capture a task or review a proposed action. Each has its own controls. |
+| TypeScript service on the Mac | Recognizes supported requests and routes them to the code that handles that job. |
+| SQLite | Keeps tasks, preferences and a history of what happened so a restart doesn’t erase the commitment. |
+| Scheduler | Checks what’s due while the service is running and brings unfinished work back for review. |
+| Optional AI | Helps with language and planning. Each action still needs a tool, permission and a way to check the result. |
+
+### What works today and what I’m testing
+
+The public build below supports task capture, saved preferences, briefings, appointment comparisons and selected Mac actions. Core commands work without an AI key.
+
+In a separate development build I’m testing a refund from promise to receipt. Jarvis asks how to count the business days, shows the deadline for approval and brings the refund back for review. I check whether the money arrived. The test uses fictional records and restarts the service mid-process to check for duplicate work.
+
+The next milestone is a real commitment followed through to a verified result. Over two weeks I’ll also track what Jarvis caught, what it missed and how much time I spent correcting it.
+
 ## V0.9 · Work from the Mac panel
 
 Press **Control–Option–J** and choose **Diagnostics**. Type **List apps** or dictate **Hey Jarvis, open Calculator** with **Control–Option–D**. Stop dictation, check the action hint and choose **Run command**. Try **Tile Notes, Safari and Calendar** for a preview, then choose **Run layout**. Clear stops remaining moves.
